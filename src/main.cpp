@@ -11,15 +11,23 @@
 #include "player.h"
 #include "assets.h"
 #include "creatures.h"
+#include "input.h"
 
 #include <filesystem>
 
 #define RES_WIDTH 960
 #define RES_HEIGHT 540
 
+//seed the randomness
+#include <cstdlib>
+#include <ctime>
 
 int main()
 {
+	std::srand(static_cast<unsigned int>(std::time(nullptr)));
+	
+	
+	
 	//establish exe working directory so that running from cmd wont mess it up.
     wchar_t buf[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
@@ -34,8 +42,9 @@ int main()
 	
 	Renderer r3d;
 	map.makeTerrain("ASSETS//heightmap.png",r3d);
-	r3d.camera.visible = 500;
+	r3d.camera.visible = 200;
 	r3d.camera = Camera(map.width/2,0,map.depth/2);
+	r3d.camera.perspective = 600;
 
 	ws::Texture skyTex;
 	ws::Sprite skySpr;
@@ -46,25 +55,78 @@ int main()
 	player.init(assets);
 
 	//Temporarily put world objects here. Later actually put them in a class meant for map construction.
-	Mello mello;
-	mello.init({r3d.camera.x,r3d.camera.y,r3d.camera.z},assets,r3d);
+	
+	std::vector<std::unique_ptr<Mello>> mellos;
+	std::vector<Render*> decors;
+	
+	for(int a=0;a < 100;a++)
+	{
+		int x = std::rand()%map.width;
+		int z = std::rand()%map.depth;
+		Render* r = r3d.createRender("sprite",x,map.getHillHeight(x,z),z);
+		makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
+		r->spritePtr->setTexture(assets.explo);
+		
+		int choice = std::rand()%6;
+		ws::IntRect rect = {0,0,0,0};
+		switch(choice)
+		{
+			case 0:
+				rect = {0,74,93,45};break;
+			case 1:
+				rect = {240,74,128,51};break;
+			case 2:
+				rect = {116,761,98,115};break;
+			case 3:
+				rect = {368,995,56,121};break;//lolly 1 
+			case 4:
+				rect = {0,1486,124,126};break;//lolly 3
+			case 5:
+				rect = {88,1613,110,127};break;//lolly 2
+			default:
+				rect = {368,995,56,121};break;
+		}
+		r->spritePtr->setTextureRect(rect);
+		r->spritePtr->setOrigin(r->spritePtr->getTextureRect().width/2,r->spritePtr->getTextureRect().height - 10);
+		decors.push_back(r);
+	}
+	
+	for(int a=0;a < 50;a++)
+	{
+		int x = std::rand()%map.width;
+		int z = std::rand()%map.depth;
+		auto mello = std::make_unique<Mello>();
+		mello->init({x,map.getHillHeight(x,z),z},assets,r3d);
+		actors.push_back(mello.get());
+		mellos.push_back(std::move(mello));
+	}
 	//
 
 	ws::Window window(RES_WIDTH,RES_HEIGHT,"");
 	window.getView().setSize({RES_WIDTH,RES_HEIGHT});
+	window.setFullscreen(true);
+	
+	Input::Sampler input;
 	
 	ws::Timer timer;
 	float tpf = 1.f/60.f;
 	float time = 0;
 	while(window.isOpen())
 	{
+		input.update(window);
+		
 		map.update(r3d);
+		
 		time += timer.restart();
+		if(time > 0.25f) time = 0.25f; // don't spiral after a long stall
 		while(time > tpf)
 		{
 			time -= tpf;
+			player.getInput(r3d.camera);
 			player.update(r3d.camera,window,map);
-			mello.update(map,assets);
+			for(auto& m : mellos)
+				m->update(map,r3d.camera,assets);
+			Input::endTick();
 		}
 		
 		window.clear();

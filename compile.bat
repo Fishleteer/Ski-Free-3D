@@ -1,3 +1,1 @@
-wsg++ -o bin/main.exe src/*.cpp src/engine/*.cpp src/FlowManager/*.c ^
-    -I src/winsimple -I src/engine -I src/FlowManager ^
-    base audio animation
+@mingw32-make -j%NUMBER_OF_PROCESSORS%

@@ -30,7 +30,7 @@ std::vector<ws::Vec3f> lightColors =
     {0.2f,  0.2f,  0.6f }  // blue hour 10
 };
 
-ws::Vec3f lightColor = lightColors[8];
+ws::Vec3f lightColor = lightColors[0];
 
 std::vector<std::unique_ptr<PointLight>> pointLights;
 

@@ -1,9 +1,9 @@
 #ifndef FLOW_H
 #define FLOW_H
 
-#include "pixrun.h"
 
 
+#ifdef PIXRUN_H
 
 class FlowReadWrite
 {
@@ -17,24 +17,19 @@ class FlowReadWrite
 	
 	uint16_t versionMajor = 2;
 	uint16_t versionMinor = 1;
+	std::istream *streamPtr = nullptr;
 	
-	bool readFlow(std::string path,Ark &ark,int &totalFrames)
+	bool readFromStream(std::istream &stream,int &totalFrames)
 	{
 		entries.clear();
-		auto it = ark.m_entries.find(path);
-        if(it == ark.m_entries.end()) 
-			return false;
+        if(!stream) return false;		
 		
-        ark.m_file.seekg(it->second.offset);
-
-		
-		
+		streamPtr = &stream;
 		
 		//read header
-		
 		uint16_t vmajor,vminor;
-		ark.m_file.read(reinterpret_cast<char*>(&vmajor),sizeof(vmajor));
-		ark.m_file.read(reinterpret_cast<char*>(&vminor),sizeof(vminor));
+		stream.read(reinterpret_cast<char*>(&vmajor),sizeof(vmajor));
+		stream.read(reinterpret_cast<char*>(&vminor),sizeof(vminor));
 		
 		if(versionMajor != vmajor || versionMinor != vminor)
 		{
@@ -43,10 +38,10 @@ class FlowReadWrite
 		}
 		
 		uint32_t m_totalFrames = 0;
-		ark.m_file.read(reinterpret_cast<char*>(&m_totalFrames),sizeof(m_totalFrames));
+		stream.read(reinterpret_cast<char*>(&m_totalFrames),sizeof(m_totalFrames));
 		totalFrames = m_totalFrames;
 		uint32_t totalEntries = 0;
-		ark.m_file.read(reinterpret_cast<char*>(&totalEntries),sizeof(totalEntries));
+		stream.read(reinterpret_cast<char*>(&totalEntries),sizeof(totalEntries));
 		
 		if(totalEntries == 0)
 			return false;
@@ -57,37 +52,49 @@ class FlowReadWrite
 			uint32_t frame = 0;
 			uint32_t dataSize = 0;
 
-			ark.m_file.read(reinterpret_cast<char*>(&frame), sizeof(frame));
-			ark.m_file.read(reinterpret_cast<char*>(&dataSize),sizeof(dataSize));
-			if(!ark.m_file) return false;
+			stream.read(reinterpret_cast<char*>(&frame), sizeof(frame));
+			stream.read(reinterpret_cast<char*>(&dataSize),sizeof(dataSize));
+			if(!stream) return false;
 			
 			//read pixrun image
 			FrameEntry entry;
-			entry.offset = ark.m_file.tellg();   // current position = start of compressed data
+			entry.offset = stream.tellg();   // current position = start of compressed data
 			entry.size   = dataSize;
 
 			// skip the compressed data
-			ark.m_file.seekg(dataSize, std::ios::cur);
+			stream.seekg(dataSize, std::ios::cur);
 			
 			entries[frame] = entry;
 		}
 		return true;
 	}
 	
-	
-	bool getFrameTexture(int frame, Ark &ark, ws::Texture &outTexture,bool resize = false)
+	bool readFromFile(const std::string& path, int& framesCount)
 	{
+		std::ifstream file(path, std::ios::binary);
+		return readFromStream(file, framesCount);
+	}
+	
+	
+	bool getFrameTexture(int frame, PIXRUN::Surface surface)
+	{
+		if(!streamPtr)
+			return false;
+		
 		auto it = entries.find(frame);
 		if (it == entries.end())
 			return false;
 
 		const FrameEntry& entry = it->second;
-		ark.m_file.seekg(entry.offset);
-		if(!ark.m_file)
+		streamPtr->seekg(entry.offset);
+		if(!streamPtr)
 			return false;
-		return PIXRUN::readFromStream(ark.m_file, outTexture,resize);
+		
+		PIXRUN::readFromStream(*streamPtr,surface);
+		return true;
 	}
 
+	#ifdef WINSIMPLE_HPP
 	struct Crop
 	{
 		int frame = -1;
@@ -95,6 +102,7 @@ class FlowReadWrite
 	};
 	std::vector<Crop> crops;
 
+	
 	void autoCrop(std::vector<std::string> &texturePaths,float tolerance = 0)
 	{
 		std::cerr << "Auto Cropping" << std::endl;
@@ -176,7 +184,7 @@ class FlowReadWrite
 		}
 		
 	}
-
+	
 	void writeFlow(std::vector<std::string> &texturePaths,std::string outName)
 	{
 		std::ofstream out(outName,std::ios::binary);
@@ -188,28 +196,32 @@ class FlowReadWrite
 		uint32_t totalFrames = static_cast<uint32_t>(texturePaths.size());
 		out.write(reinterpret_cast<const char*>(&totalFrames),sizeof(totalFrames));
 		
-		uint32_t totalCrops = static_cast<uint32_t>(crops.size());
-		out.write(reinterpret_cast<const char*>(&totalCrops),sizeof(totalCrops));
-
+		// remember where the count lives, write a placeholder for now
+		const std::streampos countPos = out.tellp();
+		uint32_t totalCrops = 0;
+		out.write(reinterpret_cast<const char*>(&totalCrops), sizeof(totalCrops));
 		
-		for(int a=0;a<crops.size();a++)
+		uint32_t written = 0;
+		for(auto& c : crops)
 		{
-			std::cerr << "Writing (" << texturePaths[a] << ")" << std::endl;
-			if(crops[a].frame < 0 || crops[a].frame >= texturePaths.size())
-				continue;
-			int frame = crops[a].frame;
-			ws::IntRect r = crops[a].rect;
 			
-			//create an empty texture and copy the crop to it while preserving empty space.
-			ws::Texture source;
-			if(!source.loadFromFile(texturePaths[frame]))
+			if(c.frame < 0 || c.frame >= static_cast<int>(texturePaths.size()))
 			{
-				std::cerr << "Failed to open image " << "(" + texturePaths[frame] + ")! Quitting..." << std::endl;
-				system("pause");
-				exit(0);
+				std::cerr << "Skipping invalid crop (frame " << c.frame << ")\n";
 				continue;
 			}
 			
+			std::cerr << "Writing (" << texturePaths[c.frame] << ")\n";
+			
+			//create an empty texture and copy the crop to it while preserving empty space.
+			ws::Texture source;
+			if(!source.loadFromFile(texturePaths[c.frame]))
+			{
+				std::cerr << "Failed to open image " << "(" + texturePaths[c.frame] + ")! Quitting..." << std::endl;
+				continue;
+			}
+			
+			ws::IntRect r = c.rect;
 			//create a full sized canvas of transparency(pixrun will skip drawing transparency and will compress when writing it.)
 			//Copy a specific changed rect from the source frame (this is not including any replacement rect for the previous frame because this is an entirely different render method.)
 			//(this is faster because having different sized pixrun textures would require resizing the texture per frame)
@@ -223,9 +235,9 @@ class FlowReadWrite
 			sprite.Blt(result);
 			
 			std::vector<uint8_t> file;
-			PIXRUN::write(result,file);
+			PIXRUN::write(result.getBITS(),result.getSize().x,result.getSize().y,file);
 			
-			uint32_t uframe = static_cast<uint32_t>(frame);
+			uint32_t uframe = static_cast<uint32_t>(c.frame);
 			out.write(reinterpret_cast<const char*>(&uframe),sizeof(uframe));
 			
 			uint32_t dataSize = static_cast<uint32_t>(file.size());
@@ -238,9 +250,13 @@ class FlowReadWrite
 
 		out.close();
 	}
+	
+	
+	#endif
 };
 
 
+#ifdef WINSIMPLE_HPP
 class Flow
 {
 	public:
@@ -248,7 +264,8 @@ class Flow
 	FlowReadWrite data;	
 	
 	private:
-	Ark *ark = nullptr;
+
+	double elapsed = 0;//extra time when time exceeds delay.
 	bool loops = false;
 	float delay = 0.15;
 	int totalFrames = 0;
@@ -259,6 +276,9 @@ class Flow
 
     std::unique_ptr<ws::Texture> ownedCanvas;   // default texture
     ws::Texture* activeCanvas = nullptr; // owned or external
+	
+	std::unique_ptr<std::ifstream> ownedStream; 
+	std::istream *streamPtr = nullptr;
 	
 	public:
 	
@@ -280,11 +300,8 @@ class Flow
 	ws::Texture& getCanvas()
 	{return *activeCanvas;}
 	
-	Ark *getArk()
-	{return ark;}
-	
-	void setArk(Ark &a)
-	{ark = &a;}
+	std::istream *getStream()
+	{return streamPtr;}
 	
 	int getTotalFrames()
 	{return totalFrames;}
@@ -305,26 +322,46 @@ class Flow
 	{return state;}
 	
 	
+	private:
+	void getFrame(int frame)
+	{
+		ws::Texture &s = *activeCanvas;
+		data.getFrameTexture(frame,PIXRUN::Surface(s.getBITS(),s.getSize().x,s.getSize().y,[&s](int w,int h) -> void* {s.create(w,h);return s.getBITS();}));
+	}
+	public:
 	
-	bool open(std::string path,Ark &ark)
+	
+	bool openFromStream(std::istream &stream)
+	{
+		if(!stream)
+			return false;
+		if(m_clears && activeCanvas)
+			memset(activeCanvas->getBITS(),0,(size_t)activeCanvas->getSize().x * activeCanvas->getSize().y * 4);
+		
+		streamPtr = &stream;
+		if(!data.readFromStream(*streamPtr,totalFrames))
+			return false;
+		getFrame(0);
+		return true;
+	}
+	
+	bool openFromFile(std::string path)
 	{
 		if(!activeCanvas)
 			return false;
-		this->ark = &ark;
-		if(!data.readFlow(path,ark,totalFrames))
-			return false;
-		data.getFrameTexture(0,ark,*activeCanvas,true);//since it is set true, resize is automatic.
-		return true;
+		ownedStream = std::make_unique<std::ifstream>(path, std::ios::binary);
+		if (!*ownedStream) return false;
+		return openFromStream(*ownedStream);
 	}
 	void start(float delay = 0.15)
 	{	
-		if(!ark || !activeCanvas)
+		if(!streamPtr || !activeCanvas)
 			return;
 		this->delay = delay;
 		state = "playing";
 		timer.restart();
 		currentFrame = 0;      
-		data.getFrameTexture(0,*ark,*activeCanvas);
+		getFrame(0);
 	}
 	void stop()
 	{
@@ -333,14 +370,14 @@ class Flow
 		currentFrame = 0;
 		if(!activeCanvas)
 			return;
-		data.getFrameTexture(0,*ark,*activeCanvas);
+		getFrame(0);
 	}
 	
 	void pause()
 	{state = "paused";}
 	
 	void unpause()
-	{state = "playing";}
+	{state = "playing";timer.restart();}
 	
 	void setDelay(float d)
 	{delay = d;}
@@ -363,55 +400,83 @@ class Flow
 	
 	void update()
 	{
-		if(!activeCanvas) return;
-		
 		freshFrame = false;
-		if(state != "playing")
+		if(!activeCanvas || !streamPtr || state != "playing" || delay <= 0 || totalFrames <= 0)
 			return;
-		if(!ark)
+
+		elapsed += timer.getSeconds();
+		timer.restart();
+
+		long long steps = static_cast<long long>(elapsed / delay);
+		if(steps <= 0)
 			return;
-		if(timer.getSeconds() > delay)
+		elapsed -= steps * delay; //keep the remainder
+
+		long long target = currentFrame + steps;
+		bool wrapped = false;
+		if(target >= totalFrames)
 		{
-			ws::Timer tempTimer;
-			currentFrame++;
-			if(currentFrame >= totalFrames)
+			if(loops)
 			{
-				if(loops)
-					currentFrame = 0;
-				else
-				{
-					currentFrame = totalFrames-1;
-					state = "stopped";
-				}
+				target %= totalFrames;
+				wrapped = true;
 			}
-			timer.restart();
-			
-			//12/6/2026 comment
-			//{
-			//This is only going to work for fully animated scenes that have non-transparent background baked into the animation.
-			//The difference in background change fixes the leftover data from previous frames.
-			
-			//Solution for non fully animated scenes?
-			// I guess add here a way to choose what texture to draw to. 
-			//That would allow drawing to the window, which would be cleared 
-			//more efficiently than a texture.
-			//Or memset a clear to a regular texture
-			//}
-			
-			//trying to memset a clear - tested and accepted 12/6/2026
-			if(m_clears)
-				memset(activeCanvas->getBITS(),0,(size_t)activeCanvas->getSize().x * activeCanvas->getSize().y * 4);
-			
-			//The texture must be the size of the full flow's canvas for all frames consistently.
-			//Under the hood: pixrun skips replacing pixels if the source from the flow is 100% transparent
-			//Only colored or semi-transparent changes replace the pixels that they cover.
-			//Because pixrun does not draw transparency, it is as if pixrun is only drawing changes and is drawing directly to canvas without clearing.
-			//This is by design.
-			data.getFrameTexture(currentFrame,*ark,*activeCanvas,true);
-			freshFrame = true;
+			else
+			{
+				target = totalFrames - 1;
+				state = "stopped";
+			}
 		}
+
+		auto clear = [this]()
+		{
+			//trying to memset a clear - tested and accepted 12/6/2026
+			memset(activeCanvas->getBITS(),0,(size_t)activeCanvas->getSize().x * activeCanvas->getSize().y * 4);
+		};
+
+		if(m_clears)
+		{
+			//canvas is wiped anyway, so jump straight to the target
+			clear();
+			getFrame(static_cast<int>(target));
+		}
+		else
+		{
+			//frames are deltas: skip *displaying* them, but still apply each one
+			int first = currentFrame + 1;
+			if(wrapped)
+			{
+				clear(); //frame 0 is the full base image
+				first = 0;
+			}
+			for(int f = first; f <= target; f++)
+				getFrame(f);
+		}
+
+		currentFrame = static_cast<int>(target);
+		freshFrame = true;
+
+		//12/6/2026 comment
+		//{
+		//This is only going to work for fully animated scenes that have non-transparent background baked into the animation.
+		//The difference in background change fixes the leftover data from previous frames.
+		
+		//Solution for non fully animated scenes?
+		// I guess add here a way to choose what texture to draw to. 
+		//That would allow drawing to the window, which would be cleared 
+		//more efficiently than a texture.
+		//Or memset a clear to a regular texture
+		//}
+		
+		//The texture must be the size of the full flow's canvas for all frames consistently.
+		//Under the hood: pixrun skips replacing pixels if the source from the flow is 100% transparent
+		//Only colored or semi-transparent changes replace the pixels that they cover.
+		//Because pixrun does not draw transparency, it is as if pixrun is only drawing changes and is drawing directly to canvas without clearing.
+		//This is by design.		
+	
 	}
 	
 };
-	
+#endif
+#endif
 #endif

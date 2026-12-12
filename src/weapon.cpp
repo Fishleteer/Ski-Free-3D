@@ -1,11 +1,12 @@
 #include <engine.h>
-#include "assets.h"
+#include "FlowManager/pixrun.h"
+#include "FlowManager/flow.h"
 #include "weapon.h"
+#include "input.h" 
+#include "creatures.h"
 
-
-void Gun::initGun(std::string name, Assets &assets)
+void Gun::initGun(std::string name)
 {
-    this->ark  = &assets.ark;  
     this->name = name;
     showGun();                    
     sprite.setTexture(flow.getCanvas(), true);
@@ -14,48 +15,51 @@ void Gun::initGun(std::string name, Assets &assets)
 
 void Gun::showGun()
 {
-	flow.getCanvas().create(1,1);
-    if(!ark) return;
-    std::string cmd = "guns/" + name + "Show.flow";
-    if(!flow.open(cmd, *ark))
-		std::cerr << "Failed to load flow (" << cmd << ")\n";
-    flow.start();
+	std::string cmd = "ASSETS/flows/guns/" + name + "Show.flow";
+    flow.stop();
+	if(!flow.openFromFile(cmd))
+	{std::cerr << "Failed to load flow (" << cmd << ")\n";return;}
+    flow.start(0.05);
 }
 
 void Gun::hideGun()
 {
-	flow.getCanvas().create(1,1);
-    if(!ark) return;
-	std::string cmd = "guns/" + name + "Hide.flow";
-    if(!flow.open(cmd, *ark))
-		std::cerr << "Failed to load flow (" << cmd << ")\n";
-    flow.start();
+	std::string cmd = "ASSETS/flows/guns/" + name + "Hide.flow";
+    flow.stop();
+	if(!flow.openFromFile(cmd))
+	{	std::cerr << "Failed to load flow (" << cmd << ")\n";return;}
+    flow.start(0.05);
 }
 
-void Gun::updateGun()
+void Gun::getInput()
 {
-    if(!ark) return;
-
-    const bool nowRight = ws::Global::getButton(ws::Mouse::Right);
-    const bool nowLeft  = ws::Global::getButton(ws::Mouse::Left);
-
-    if(nowRight && !lastRight) {
-        hiding = !hiding;
-        hiding ? hideGun() : showGun();
+    if(Input::Mouse(ws::Mouse::Right,true))
+	{
+		if(!hiding)
+        {
+			hideGun();
+			hiding = true;
+		}
+		else
+		{
+			showGun();
+			hiding = false;
+		}
     }
-    if(nowLeft && !lastLeft)
-        shoot = true;
+    if(Input::Mouse(ws::Mouse::Left,true))
+		shoot = true;
+}
 
-    lastRight = nowRight;
-    lastLeft  = nowLeft;
+void Gun::updateGun(Camera &camera)
+{
 
     flow.update();
-	sprite.setTexture(flow.getCanvas(), true);
+	sprite.setTexture(flow.getCanvas());
     stable = (flow.getState() == "stopped");
 
     if(shoot) 
 	{
-        onShoot();
+        onShoot(camera);
         shoot = false;
     }
 }
@@ -66,12 +70,71 @@ void Gun::drawGun(ws::Window &window)
 }
 
 
-Musket::Musket(Assets &assets)
+Musket::Musket()
 {
-    initGun("musket", assets);
+	initGun("musket");
+	aimX = 240 * 2;
+	aimY = 115 * 2;
 }
 
-void Musket::onShoot()
+void Musket::onShoot(Camera &camera)
 {
 	//musket specific firing only. All other gun stuff already ran in Gun::updateGun();
+	
+	//play sound
+	
+	//shoot animation
+	
+	//detect hit
+
+
+	ws::Vec3f dir = {
+		(float)(camera.cosPitch * camera.sinYaw),
+		(float)(camera.sinPitch),
+		(float)(camera.cosPitch * camera.cosYaw)
+	};
+	ws::Vec3f origin = {(float)camera.x,(float)camera.y,(float)camera.z };
+	
+	const float MAX_RANGE  = 300.0f;
+	
+	Actor* best  = nullptr;
+	float bestT = MAX_RANGE;
+		
+	for(auto& c : actors)
+	{
+		if(!c->render || !c->render->spritePtr) continue;
+
+		float sx, sy, scale;
+		if(!camera.project(c->pos.x, c->pos.y, c->pos.z, sx, sy, scale)) continue;
+
+		float depth = camera.perspective / scale;
+		if(depth > bestT) continue;
+
+		auto* s = c->render->spritePtr;
+
+		// on-screen size of the sprite
+		float w = s->getTextureRect().width * std::abs(s->getScale().x);
+		float h = s->getTextureRect().height * std::abs(s->getScale().y);
+
+		// fraction trimmed from each side
+		const float PAD_X = 0.1f;
+		const float PAD_Y = 0.1f;
+
+		// (sx, sy) is bottom center
+		float halfW  = w * (0.5f - PAD_X);
+		float top    = sy - h * (1.0f - PAD_Y);
+		float bottom = sy - h * PAD_Y;
+
+		if(std::abs(aimX - sx) <= halfW && aimY >= top && aimY <= bottom)
+		{
+			bestT = depth;
+			best  = c;
+		}
+	}
+	
+	if(best)
+	{
+		best->shoot = true;
+	}
+	shoot = false;
 }

@@ -5,12 +5,26 @@
 #include "map.h"
 #include "assets.h"
 #include "weapon.h"
+#include "input.h"
 
 
 void Player::init(Assets &assets)
 {
 	light = makePointLight({0,0,0},{1.0f, 0.7f, 0.3f},0.2,500);
-	gun = std::make_unique<Musket>(assets);
+	gun = std::make_unique<Musket>();
+}
+
+void Player::getInput(Camera &camera)
+{
+	
+	dir = {0.f, 0.f};
+
+	if(Input::Key(ws::Key::W)) { dir.x += camera.sinYaw; dir.y += camera.cosYaw; }
+	if(Input::Key(ws::Key::S)) { dir.x -= camera.sinYaw; dir.y -= camera.cosYaw; }
+	if(Input::Key(ws::Key::A)) { dir.x -= camera.cosYaw; dir.y += camera.sinYaw; }
+	if(Input::Key(ws::Key::D)) { dir.x += camera.cosYaw; dir.y -= camera.sinYaw; }
+	
+	gun->getInput();
 }
 
 
@@ -20,47 +34,34 @@ void Player::update(Camera &camera,ws::Window &window,Map &map)
 	float floor = map.getHillHeight(camera.x,camera.z) - 50;
 	
 	//incrementally reach that position for smooth movement.
-	camera.y += (floor - camera.y) * 0.6;
+	camera.y += (floor - camera.y) * 0.2;
 	
-	camera.z += velocity.z;
+	constexpr float constSpeed = 2.f;
+
+	// normalize so diagonal isn't faster
+	float len = std::sqrt(dir.x*dir.x + dir.y*dir.y);
+	if(len > 0.f)
+	{
+		velocity.x = dir.x / len * constSpeed;
+		velocity.z = dir.y / len * constSpeed;
+	}
+	else
+	{
+		velocity.x = 0.f;
+		velocity.z = 0.f;
+	}
+
 	camera.x += velocity.x;
 	camera.y += velocity.y;
+	camera.z += velocity.z;	
 	
-	velocity.x *= 0.95;
-	velocity.z *= 0.95;
-	
-	
-	float constSpeed = 2;
-	
-	if(ws::Global::getButton('W'))
-	{
-		velocity.x =  camera.sinYaw * constSpeed;
-		velocity.z =  camera.cosYaw * constSpeed;
-	}
-	if(ws::Global::getButton('S'))
-	{
-		velocity.x = -camera.sinYaw * constSpeed;
-		velocity.z = -camera.cosYaw * constSpeed;
-	}
-	if(ws::Global::getButton('A'))
-	{
-		velocity.x = -camera.cosYaw * constSpeed;
-		velocity.z =  camera.sinYaw * constSpeed;
-	}
-	if(ws::Global::getButton('D'))
-	{
-		velocity.x =  camera.cosYaw * constSpeed;
-		velocity.z = -camera.sinYaw * constSpeed;
-	}	
-
-
 	static const float mouseSensitivityYaw = 0.005f;
 	static const float mouseSensitivityPitch = 0.005f;
 
 	static ws::Vec2i lastMousePos{};
 	static bool hasLastMouse = false;
 
-	ws::Vec2i currentMousePos = ws::Global::getMousePos();
+	ws::Vec2i currentMousePos = Input::getPosition();
 	
 	if(!hasLastMouse || !window.hasFocus())
 	{
@@ -94,7 +95,7 @@ void Player::update(Camera &camera,ws::Window &window,Map &map)
 	camera.z = position.z;
 	
 	
-	gun->updateGun();
+	gun->updateGun(camera);
 }
 
 

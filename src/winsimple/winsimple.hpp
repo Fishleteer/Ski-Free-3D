@@ -679,7 +679,6 @@ namespace ws
 			COUNT = 0x07
 		};
 
-		// @CDevJoud no need for this method
 		static const std::vector<Mouse::Button>& getAllButtons();
 		static const std::string_view getButtonName(Mouse::Button buttonCode);
 

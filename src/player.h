@@ -17,10 +17,12 @@ class Player
 	ws::Vec3f velocity = {0,0,0};
 	PointLight *light = nullptr;
 	std::unique_ptr<Gun> gun;
+	ws::Vec2f dir{0.f, 0.f};
 	
 	void init(Assets &assets);
 	void update(Camera &camera,ws::Window &window,Map &map);
 	void draw(ws::Window &window);
+	void getInput(Camera &camera);
 };
 
 #endif

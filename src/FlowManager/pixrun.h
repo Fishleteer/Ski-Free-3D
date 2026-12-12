@@ -2,69 +2,109 @@
 #define PIXRUN_H
 
 
-#include <winsimple.hpp>
+#include <istream>
+#include <ostream>
 #include <fstream>
-#include <cstdint> 
-#include <utility>
+#include <string>
+#include <vector>
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+#include <iostream>
 #include <algorithm>
-#include "fishleteer_ark.hpp"
+#include <functional>
+#include <sstream>
+
 #include "lz4.h"
 
-namespace PIXRUN // V2.0 - uses full RLE + removal of full transparency as opposed to V1.0 being just removal of transparency.
-{
+//V3.0
+//Dependency on winsimple and Ark are removed. - No format change, therefore file version stays the same.
+
+//Steps> 
+//std::vector<char> decomp;
+//int width=0,height=0;
+//
+//decompress(stream,decomp,width,height);
+//texture.create(width,height);
+//decode(decomp,texture.getBITS(),width,height);
+
+//OR
+
+//ark.m_file.seekg();
+//PIXRUN::readFromStream(ark.m_file,Surface(texture.getBITS(),texture.getSize().x,texture.getSize().y,[&texture](int w,int h){texture.create(w,h); return texture.getBITS();}));
+
+
+//Reason for pointer reference to BITS instead of std::vector<uint8_t> 
+//is that BITS are direct to texture but vector requires copying to texture again.
+
+//V2.0 - uses full RLE + removal of full transparency 
+//V1.0 - removal of transparency but not full RLE.
+namespace PIXRUN  
+{	
+	//surface contains pointers to the texture that will be changed by pixrun.
+	//No double copy required because surface is direct reference.
+		
+	struct Surface
+	{
+		void* data = nullptr;
+		int width = 0;
+		int height = 0;
+		std::function<void*(int,int)> create = nullptr;
+		
+		Surface(void* d,int w,int h,std::function<void*(int,int)> recreate) : data(d),width(w),height(h),create(recreate)
+		{}
+		//convenient typed accessor.
+		uint8_t* bytes() const { return static_cast<uint8_t*>(data); }
+	};
+	
+	
+	inline float headerVersion = 3.0;
 	inline uint16_t versionMajor = 2;
 	inline uint16_t versionMinor = 1;
 	inline bool debug = false;
+	inline uint64_t maxDecompressedSize = 256ull * 1024 * 1024;      // 256 MB default - a tunable memory cap
+	inline bool strictVersionCheck = true;
+	inline bool ignoreAlpha = true;
+	inline bool useRGBA = false;
 	
-	inline bool readFromStream(std::istream& in, ws::Texture& texture, bool resizeTexture = false);
-	
-	inline bool readFromArk(std::string filename,Ark &ark,ws::Texture &texture,bool resizeTexture = false)
+	inline bool decompress(std::istream& in,std::vector<char>& outDecompressed,uint16_t& outWidth,uint16_t& outHeight)
 	{
-        auto it = ark.m_entries.find(filename);
-        if(it == ark.m_entries.end())
-        {
-			std::cerr << "Pixrun Error: Could not find a file data at (" << filename << ")" << std::endl;
-			return false;
-		}
+		uint32_t first4;
+		in.read(reinterpret_cast<char*>(&first4), 4);
+		if(!in) return false;
 
-        ark.m_file.seekg(it->second.offset);
-        if(!ark.m_file)
-        {
-			std::cerr << "Pixrun Error: Failed to open file at (" << filename << ")" << std::endl;
-			return false;
-		}
+		uint16_t vmajor = first4 & 0xFFFF;
+		uint16_t vminor = first4 >> 16;
 
-        return readFromStream(ark.m_file, texture, resizeTexture);
-	}
-	
-	inline bool readFromStream(std::istream& in, ws::Texture& texture, bool resizeTexture)
-	{
-		if(!texture.isValid())
-		{
-			texture.create(1,1);
-			resizeTexture = true;
-		}
-		//streaming
-		
-		uint16_t vmajor,vminor;
-		in.read(reinterpret_cast<char*>(&vmajor), sizeof(vmajor));
-		in.read(reinterpret_cast<char*>(&vminor), sizeof(vminor));
-		
-		if(vmajor != versionMajor || vminor != versionMinor)
-		{
-			std::cerr << "PIXRUN: Version does not match! File version: " << vmajor << "." << vminor << " Header Version: " << versionMajor << "." << versionMinor << std::endl;
-			std::cerr << "If pixrun.h supports this file through fallback versioning, you might have to remove this version check to allow older versions to be used." << std::endl;
-		}
-		
 		uint64_t origSize, compressedSize;
-		in.read(reinterpret_cast<char*>(&origSize), sizeof(origSize));
-		in.read(reinterpret_cast<char*>(&compressedSize), sizeof(compressedSize));
+
+		if(vmajor == 2 && vminor > 0) 
+		{
+			// Version > 2.0 (2.1+) — version already consumed, read header directly
+			in.read(reinterpret_cast<char*>(&origSize), 8);
+			in.read(reinterpret_cast<char*>(&compressedSize), 8);
+		} 
+		else 
+		{
+			// V2.0 or lower — no version field
+			// first4 is the low 32 bits of origSize. Simply use those 4 bytes for origSize
+			origSize = first4;
+			uint32_t hi;
+			in.read(reinterpret_cast<char*>(&hi), 4);
+			origSize |= static_cast<uint64_t>(hi) << 32;
+			in.read(reinterpret_cast<char*>(&compressedSize), 8);
+		}
+		if(!in) return false;
+		
+		//make sure the allocation below does not create up to 8GB of space.  
+		if(origSize < 8 || compressedSize == 0) return false;          // minimum header size
+		if(origSize > (uint64_t)INT_MAX) return false;             // LZ4 uses int
+		if(compressedSize > (uint64_t)INT_MAX) return false;
+		if(origSize > maxDecompressedSize) return false; 		
 	
 		std::vector<char> compressedData;
-		std::vector<char> rawData;
 		compressedData.resize(compressedSize);
-		rawData.resize(origSize);
-
+		outDecompressed.resize(origSize);
 
 		in.read(compressedData.data(), compressedSize);
 
@@ -76,199 +116,163 @@ namespace PIXRUN // V2.0 - uses full RLE + removal of full transparency as oppos
 		
 		int decompressedSize = LZ4_decompress_safe(
 			compressedData.data(), 
-			rawData.data(), 
+			outDecompressed.data(), 
 			static_cast<int>(compressedSize),   
 			static_cast<int>(origSize)          
 		);
 		if(decompressedSize < 0 || static_cast<uint64_t>(decompressedSize) != origSize)
 		{
 			std::cerr << "PIXRUN: Failed decompress!" << std::endl;
-			return false; // Decompression failed		
-		}
-
-		
-		const uint8_t* ptr = reinterpret_cast<const uint8_t*>(rawData.data());
-		
-		uint32_t entryCount;
-		memcpy(&entryCount, ptr, 4); ptr += 4;
-
-		uint16_t imgWidth, imgHeight;
-		memcpy(&imgWidth, ptr, 2); ptr += 2;
-		memcpy(&imgHeight, ptr, 2); ptr += 2;		
-		
-		
-		if(PIXRUN::debug)
-			std::cout << "runsCount=" << entryCount << ", imgWidth=" << imgWidth << ", imgHeight=" << imgHeight << std::endl;
-		
-		if(!texture.isFastDIB())
-		{
-			std::cerr << "Not a fast DIB Texture!" << std::endl;
 			return false;
 		}
 		
-
-		if(resizeTexture && (texture.getSize().x != imgWidth || texture.getSize().y != imgHeight))
-		{
-			ws::Texture contents;
-			contents = texture;
-			texture.create(imgWidth,imgHeight);
-			if(!texture.isValid() || !texture.isFastDIB())
-			{
-				std::cerr << "PIXRUN: Failed to recreate texture at requested size!" << std::endl;
-				return false;
-			}
-			ws::Sprite sprite(contents);
-			sprite.drawBlend(texture);
-		}
+		if(outDecompressed.size() < 8) return false;
 		
-		uint8_t* pixelBuffer = static_cast<uint8_t*>(texture.getBITS());
-		if(!pixelBuffer) return false;		
-
-		const int texWidth = texture.getSize().x;
-		const int texHeight = texture.getSize().y;
-
-		if(texWidth == imgWidth && texHeight == imgHeight)
+		const uint8_t* ptr = reinterpret_cast<const uint8_t*>(outDecompressed.data());
+		
+		uint32_t entryCount;
+		memcpy(&entryCount, ptr, 4); ptr += 4;
+		memcpy(&outWidth, ptr, 2); ptr += 2;
+		memcpy(&outHeight, ptr, 2); ptr += 2;
+		
+		if(PIXRUN::debug)
+			std::cout << "runsCount=" << entryCount << ", imgWidth=" << outWidth << ", imgHeight=" << outHeight << std::endl;
+		
+		return true;
+	}
+	
+	inline bool decode(const std::vector<char>& decompressed,void* pixelBuffer,uint16_t imgWidth,uint16_t imgHeight)
+	{
+		if(!pixelBuffer) return false;
+		if(decompressed.size() < 8) return false;
+		
+		const uint8_t* ptr = reinterpret_cast<const uint8_t*>(decompressed.data());
+		const uint8_t* end = ptr + decompressed.size();
+		
+		uint32_t entryCount;
+		memcpy(&entryCount, ptr, 4); ptr += 4;
+		
+		uint16_t fileWidth, fileHeight;
+		memcpy(&fileWidth, ptr, 2); ptr += 2;
+		memcpy(&fileHeight, ptr, 2); ptr += 2;
+		
+		if(fileWidth != imgWidth || fileHeight != imgHeight) return false;
+		
+		const uint32_t totalPixels = static_cast<uint32_t>(imgWidth) * imgHeight;
+		uint32_t* dst = reinterpret_cast<uint32_t*>(pixelBuffer);
+		
+		uint32_t pixelIndex = 0;
+		for (uint32_t i = 0; i < entryCount; ++i)
 		{
-			uint32_t pixelIndex = 0;
-			const uint32_t totalPixels = texWidth * texHeight;
-			uint32_t* dst = reinterpret_cast<uint32_t*>(pixelBuffer);
-
-			for (uint32_t i = 0; i < entryCount; ++i)
+			if(ptr + 8 > end) return false;
+			uint32_t runLength, color;
+			memcpy(&runLength, ptr, 4); ptr += 4;
+			memcpy(&color,     ptr, 4); ptr += 4;
+			
+			if(((color >> 24) & 0xffu) == 0u && ignoreAlpha)
 			{
-				uint32_t runLength, color;
-				memcpy(&runLength, ptr, 4); ptr += 4;
-				memcpy(&color,     ptr, 4); ptr += 4;
-				
-				if(((color >> 24) & 0xffu) == 0u)
-				{
-					//100% transparent. 
-					//This is an intentional design choice
-					//make 100% transparent mean that no underlying colors should be replaced. 
-					//This allows Flow to store full canvas at a stable size with only changed data placed on that canvas. 
-					pixelIndex += runLength;
-					if(pixelIndex >= totalPixels) break;
-					continue;
-				}
-				
+				//100% transparent. 
+				//This is an intentional design choice
+				//make 100% transparent mean that no underlying colors should be replaced. 
+				//This allows Flow to store full canvas at a stable size with only changed data placed on that canvas. 
+				uint32_t remaining = totalPixels - pixelIndex;
+				if(runLength > remaining) runLength = remaining;
+				pixelIndex += runLength;
+				if(pixelIndex >= totalPixels) break;
+				continue;
+			}
+			
+			uint32_t pixelValue;
+			if(useRGBA)
+				pixelValue = color;
+			else
+			{
 				// stored as R | G<<8 | B<<16 | A<<24, convert to BGRA byte order
-				uint32_t bgral = ((color & 0x00FF0000) >> 16) |   // b
+				pixelValue = ((color & 0x00FF0000) >> 16) |   // b
 								 (color & 0x0000FF00)        |   // g
 								 ((color & 0x000000FF) << 16) |   // r
 								 (color & 0xFF000000);            // a
-
-				uint32_t remaining = totalPixels - pixelIndex;
-				if(runLength > remaining) runLength = remaining;
-
-				std::fill_n(dst + pixelIndex, runLength, bgral);
-				pixelIndex += runLength;
-
-				if(pixelIndex >= totalPixels) break;
 			}
-			return true;
+			uint32_t remaining = totalPixels - pixelIndex;
+			if(runLength > remaining) runLength = remaining;
+
+			std::fill_n(dst + pixelIndex, runLength, pixelValue);
+			pixelIndex += runLength;
+
+			if(pixelIndex >= totalPixels) break;
 		}
-
-
-		//FALLBACK for differing texture size. - slower
-
- 		uint32_t imgX = 0, imgY = 0;
-
-		for(uint32_t i = 0; i < entryCount; ++i)
-		{
-			uint32_t runLength;
-			memcpy(&runLength, ptr, 4); ptr += 4;
-
-			uint32_t color;
-			memcpy(&color, ptr, 4); ptr += 4;
-
-			uint8_t r =  color        & 0xFF;
-			uint8_t g = (color >>  8) & 0xFF;
-			uint8_t b = (color >> 16) & 0xFF;
-			uint8_t a = (color >> 24) & 0xFF;
-
-			for(uint32_t j = 0; j < runLength; ++j)
-			{
-				if(imgY >= imgHeight) break;
-
-				if(imgX < static_cast<uint32_t>(texWidth) &&
-				   imgY < static_cast<uint32_t>(texHeight))
-				{
-					size_t destOffset = (static_cast<size_t>(imgY) * texWidth + imgX) * 4;
-					pixelBuffer[destOffset + 0] = b;
-					pixelBuffer[destOffset + 1] = g;
-					pixelBuffer[destOffset + 2] = r;
-					pixelBuffer[destOffset + 3] = a;
-				}
-
-				imgX++;
-				if(imgX >= imgWidth) { imgX = 0; imgY++; }
-			}
-			if(imgY >= imgHeight) break;
-		}		
-		return true; 		
+		return true;
 	}
 	
-	
-	inline bool write(ws::Texture &texture,std::ostream& outStream)
+	inline bool readFromStream(std::istream &in,Surface surface)
 	{
-		std::stringstream memoryStream(std::ios::binary | std::ios::in | std::ios::out);
-
-		uint32_t totalPixels = texture.getSize().x * texture.getSize().y;
-		uint32_t skipCounter = 0;          // number of transparent pixels seen since last non‑transparent
+		uint16_t w=0,h=0;
+		std::vector<char> decomp;
+		if (!decompress(in,decomp,w,h)) return false; 
 		
-		std::vector<std::pair<uint32_t,ws::Hue>> entries;
-		entries.reserve(totalPixels);
-		
-		
-		uint32_t a = 0;
-		while(a < totalPixels)
+		if(!surface.data || (surface.width != w || surface.height != h))
 		{
-			ws::Hue pixel = texture.getPixel(static_cast<int>(a));
-			uint32_t runLength = 1;
-
-			while(a + runLength < totalPixels)
+			if(surface.create)
 			{
-				ws::Hue next = texture.getPixel(static_cast<int>(a + runLength));
-				if(next.r != pixel.r || next.g != pixel.g ||
-				   next.b != pixel.b || next.a != pixel.a)
-					break;
-				++runLength;
+				surface.data = surface.create(w,h);
+				surface.width = w;
+				surface.height = h;
+				if (!surface.data) return false; 
 			}
-
-			entries.emplace_back(runLength, pixel);
-			a += runLength;
+			else
+			{
+				std::cerr << "PIXRUN: Failed to read from stream because surface was missing a create function." << std::endl;
+				return false;
+			}
 		}
-		
-		// Write data header
-		uint32_t skipTotal = static_cast<uint32_t>(entries.size());
-		memoryStream.write(reinterpret_cast<const char*>(&skipTotal), sizeof(skipTotal));
+		return decode(decomp,surface.data,surface.width,surface.height);
+	}
+	
+	//Write to stream - used internally by other write functions.
+	inline bool write(void* pixelBuffer,uint16_t width,uint16_t height,std::ostream& outStream)
+	{
+		std::ostringstream memoryStream(std::ios::binary);
 
-		uint16_t width = static_cast<uint16_t>(texture.getSize().x);
-		uint16_t height = static_cast<uint16_t>(texture.getSize().y);
-		memoryStream.write(reinterpret_cast<const char*>(&width), sizeof(width));
-		memoryStream.write(reinterpret_cast<const char*>(&height), sizeof(height));
-		
-		
-		for (const auto &entry : entries)
+		const uint32_t totalPixels = static_cast<uint32_t>(width) * height;
+		const uint32_t* src = reinterpret_cast<const uint32_t*>(pixelBuffer);
+
+		uint32_t entryCount = 0;
+		memoryStream.write(reinterpret_cast<const char*>(&entryCount), 4);   // placeholder
+		memoryStream.write(reinterpret_cast<const char*>(&width),      2);
+		memoryStream.write(reinterpret_cast<const char*>(&height),     2);
+
+		for (uint32_t idx = 0; idx < totalPixels; )
 		{
-			uint32_t skip = entry.first;
-			memoryStream.write(reinterpret_cast<const char*>(&skip), sizeof(skip));
+			uint32_t pixel = src[idx];
+			uint32_t runLength = 1;
+			while (idx + runLength < totalPixels && src[idx + runLength] == pixel)
+				++runLength;
 
-			ws::Hue pixel = entry.second;
+			memoryStream.write(reinterpret_cast<const char*>(&runLength), 4);
+			uint8_t r = (pixel >> 16) & 0xFF, g = (pixel >> 8) & 0xFF,
+					b = pixel        & 0xFF, a = (pixel >> 24) & 0xFF;
+			memoryStream.write(reinterpret_cast<const char*>(&r), 1);
+			memoryStream.write(reinterpret_cast<const char*>(&g), 1);
+			memoryStream.write(reinterpret_cast<const char*>(&b), 1);
+			memoryStream.write(reinterpret_cast<const char*>(&a), 1);
 
-			uint8_t r = pixel.r, g = pixel.g, b = pixel.b, a = pixel.a;
-			memoryStream.write(reinterpret_cast<const char*>(&r), sizeof(r));
-			memoryStream.write(reinterpret_cast<const char*>(&g), sizeof(g));
-			memoryStream.write(reinterpret_cast<const char*>(&b), sizeof(b));
-			memoryStream.write(reinterpret_cast<const char*>(&a), sizeof(a));
-		}		
+			++entryCount;
+			idx += runLength;
+		}
 
-		std::string rawData = memoryStream.str();
+		memoryStream.seekp(0, std::ios::beg);                                 // back to start
+		memoryStream.write(reinterpret_cast<const char*>(&entryCount), 4);    // patch count
+
+		std::string rawData = std::move(memoryStream).str();
 		
 		if(PIXRUN::debug)
 			std::cout << "Raw data size: " << rawData.size() << std::endl;
 		
 		// compress with LZ4
-		int maxCompressedSize = LZ4_compressBound(rawData.size());
+		if(rawData.size() > static_cast<size_t>(INT_MAX)) return false;
+		int maxCompressedSize = LZ4_compressBound(static_cast<int>(rawData.size()));
+		if(maxCompressedSize <= 0) return false;
+		
 		std::vector<char> compressedData(maxCompressedSize);
 		int compressedSizeInt = LZ4_compress_default(
 			rawData.c_str(), 
@@ -321,12 +325,14 @@ namespace PIXRUN // V2.0 - uses full RLE + removal of full transparency as oppos
 		
 		return true;
 	}
-	inline bool write(ws::Texture &texture,std::string outName)
+	
+	//Write to file
+	inline bool write(void* pixelBuffer,uint16_t width,uint16_t height,std::string outName)
 	{
 		std::ofstream file(outName, std::ios::binary);
 		if(!file) return false;
 		
-		bool ok = PIXRUN::write(texture, file);
+		bool ok = PIXRUN::write(pixelBuffer, width, height, file);
 		file.close();
 		
 		if(!ok)
@@ -369,10 +375,12 @@ namespace PIXRUN // V2.0 - uses full RLE + removal of full transparency as oppos
 		
 		return true;
 	}
-	inline bool write(ws::Texture &texture,std::vector<uint8_t> &outData)
+	
+	//Write to byte array
+	inline bool write(void* pixelBuffer,uint16_t width,uint16_t height,std::vector<uint8_t> &outData)
 	{
 		std::ostringstream oss(std::ios::binary);
-		if(PIXRUN::write(texture, oss)) 
+		if(PIXRUN::write(pixelBuffer, width, height, oss)) 
 		{
 			const std::string& data = oss.str();
 			std::vector<uint8_t> vec(data.begin(), data.end());

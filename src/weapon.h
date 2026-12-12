@@ -1,48 +1,45 @@
 #pragma once
 #include <engine.h>
+#include "FlowManager/pixrun.h"
 #include "FlowManager/flow.h"
-
-class Assets; 
-class Ark;
 
 class Gun
 {
 	public:
-	Ark *ark = nullptr;
 	ws::Texture texture;
 	ws::Sprite sprite;
 	Flow flow;
 
-	private:
+	
 	std::string name = "";
 	bool stable = false;
 	bool hiding = false;
 	bool shoot = false;
+	int aimX = 0;
+	int aimY = 0;
 	
-	bool lastLeft = false;
-	bool lastRight = false;
-	
-	public:
 	
     virtual ~Gun() = default;
 
-	void initGun(std::string name, Assets &assets);
+
+	void initGun(std::string name);
 	void hideGun();
 	void showGun();
-    virtual void updateGun();                
+    void getInput();
+	virtual void updateGun(Camera &camera);                
     virtual void drawGun(ws::Window &window);
 	
 protected:
-    virtual void onShoot() {} 	
+    virtual void onShoot(Camera &camera) {} 	
 };
 
 class Musket : public Gun
 {
 public:
-    explicit Musket(Assets &assets);
+    explicit Musket();
 	
 protected:
-	void onShoot() override;
+	void onShoot(Camera &camera) override;
 };
 
 

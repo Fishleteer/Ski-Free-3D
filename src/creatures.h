@@ -15,13 +15,49 @@ class Actor
 	Actor();
 	
 	ws::Wav wav;
-	std::string state = "";
 	std::vector<std::string> events;
 
 	ws::Timer timer;
 	ws::ShiftData currentShift;
-	int renderID = 0;
 	
+	
+	ws::Vec2f mapSize = {4,4};
+	
+	int channel = -1;
+	ws::Vec2f scale = {1,1};
+	
+	ws::Vec3f pos = {0,0,0};
+	Render *render = nullptr;
+	
+	bool shoot = false;
+	float hitRadius = 0;
+	float hitHeight = 0;
+};
+
+extern std::vector<Actor*> actors;
+
+class Behavior
+{
+	public:
+	bool isNice = true;
+	std::string state = "wander";
+	std::string lastState = "";
+	ws::Vec2f target = {0,0};
+	float targetRange = 200;
+	bool nearTarget = false;
+	
+	ws::Vec2f wanderVec = {0,0};
+	
+
+	float jumpDelay = 0;
+	float maxJumpDelay = 0;	
+	
+	void updateBehavior(Map &map,ws::Vec3f &pos);
+	void startFlee(ws::Vec3f &pos);
+	void startChase(ws::Vec3f &pos);
+	void startWander();
+	
+
 	float gravity = 0.5;
     ws::Vec3f velocity = {0,0,0};
     float maxSpeed = 2.0f;
@@ -29,38 +65,19 @@ class Actor
 	float steerStrength = 0.5f;     // how quickly it turns (lower = more sluggish)
     float noiseAmount = 0.2f;       // random perturbation for inaccuracy
 	
-	float jumpDelay = 0;
-	float maxJumpDelay = 0;
-	float hillHeight = 0;
-	ws::Vec2f target = {0,0};
-	ws::Vec2f wanderVec = {0,0};
-	ws::Vec2f mapSize = {4,4};
 	
-	float sightDist = 200;
-	int channel = -1;
-	ws::Vec2f scale = {1,1};
+	std::function<void()> chaseGraphics,fleeGraphics,eatGraphics,wanderGraphics;
+	
+	std::function<void()> process;
 	
 };
 
-extern std::vector<Actor> actors;
-
-class Behavior
+class Mello : public Behavior, public Actor
 {
 	public:
-	
-	void initBehavior(ws::Vec3f position);
-	void updateBehavior(Map &map);
-	
-	ws::Vec3f pos = {0,0,0};
-};
-
-class Mello : public Behavior
-{
-	public:
-	Render *render = nullptr;
-	ws::ShiftData shift;
 	
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
-	void update(Map &map,Assets &assets);
+	void update(Map &map,Camera &camera,Assets &assets);
 };
+
