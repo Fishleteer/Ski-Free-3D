@@ -4,6 +4,7 @@
 #include "weapon.h"
 #include "input.h" 
 #include "creatures.h"
+#include <winsimple-audio.hpp>
 
 void Gun::initGun(std::string name)
 {
@@ -82,12 +83,13 @@ void Musket::onShoot(Camera &camera)
 	//musket specific firing only. All other gun stuff already ran in Gun::updateGun();
 	
 	//play sound
+	ws::Wav wav;
+	wav.PlayFree("ASSETS//gunshot.mp3",wav.getFreeChannel(),false);
 	
 	//shoot animation
+	//...
 	
 	//detect hit
-
-
 	ws::Vec3f dir = {
 		(float)(camera.cosPitch * camera.sinYaw),
 		(float)(camera.sinPitch),
@@ -95,7 +97,7 @@ void Musket::onShoot(Camera &camera)
 	};
 	ws::Vec3f origin = {(float)camera.x,(float)camera.y,(float)camera.z };
 	
-	const float MAX_RANGE  = 300.0f;
+	const float MAX_RANGE  = camera.visible;
 	
 	Actor* best  = nullptr;
 	float bestT = MAX_RANGE;

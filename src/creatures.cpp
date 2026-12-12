@@ -11,6 +11,7 @@ Actor::Actor()
 }
 std::vector<Actor*> actors;
 
+
 void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 {
 	float dx = target.x - pos.x;
@@ -67,10 +68,13 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 	}
 
 	if(process) process();
+	if(state == "wander")
+		startWander();
 }
 
 void Behavior::startWander()
 {
+	state = "wander";
 	if(lastState == state) return;
 	
 	float timer = (std::rand()%10) + 1;
@@ -89,8 +93,8 @@ void Behavior::startWander()
 		}
 		else
 		{
-			velocity.x = wanderVec.x * wanderSpeed;
-			velocity.z = wanderVec.y * wanderSpeed;
+			velocity.x = wanderVec.x * walkSpeed;
+			velocity.z = wanderVec.y * walkSpeed;
 		}
 	};
 	
@@ -100,6 +104,7 @@ void Behavior::startWander()
 
 void Behavior::startFlee(ws::Vec3f &pos)
 {
+	state = "flee";
 	if(lastState == state) return;
 	float timer = 4;
 	process = [&,timer]() mutable
@@ -112,8 +117,8 @@ void Behavior::startFlee(ws::Vec3f &pos)
 		if(dist < 0.01)
 			return;
 		
-		float desiredX = (dx / dist) * maxSpeed;
-		float desiredZ = (dz / dist) * maxSpeed;	
+		float desiredX = (dx / dist) * runSpeed;
+		float desiredZ = (dz / dist) * runSpeed;
 		
 		desiredX += (rand()%100 - 50) * 0.01f * noiseAmount;
 		desiredZ += (rand()%100 - 50) * 0.01f * noiseAmount;
@@ -122,16 +127,17 @@ void Behavior::startFlee(ws::Vec3f &pos)
 		velocity.z -= (desiredZ - velocity.z) * steerStrength;		
 
 		float speed = std::sqrt(velocity.x*velocity.x + velocity.z*velocity.z);
-		if(speed > maxSpeed) 
+		if(speed > runSpeed) 
 		{
-			velocity.x = (velocity.x / speed) * maxSpeed;
-			velocity.z = (velocity.z / speed) * maxSpeed;
+			velocity.x = (velocity.x / speed) * runSpeed;
+			velocity.z = (velocity.z / speed) * runSpeed;
 		}		
 		
 		if(!nearTarget)
 		{
 			timer -= 1.f/60.f;
-			if(timer <= 0) state = "wander";
+			if(timer <= 0) state = "wander";//this queues a function call in update.
+			//Calling the function now would replace the current process while its executing.
 		}
 		else timer = 4;
 	};
@@ -140,8 +146,20 @@ void Behavior::startFlee(ws::Vec3f &pos)
 	lastState = state;
 }
 
+void Behavior::startDying()
+{
+	state = "dying";
+	if(lastState == state) return;
+	
+	process = [](){};
+	
+	if(dyingGraphics) dyingGraphics();	
+	lastState = state;	
+}
+
 void Behavior::startChase(ws::Vec3f &pos)
 {
+	state = "chase";	
 	if(lastState == state) return;
 	float timer = 4;
 	process = [&,timer]() mutable
@@ -154,8 +172,8 @@ void Behavior::startChase(ws::Vec3f &pos)
 		if(dist < 0.01)
 			return;
 		
-		float desiredX = (dx / dist) * maxSpeed;
-		float desiredZ = (dz / dist) * maxSpeed;	
+		float desiredX = (dx / dist) * runSpeed;
+		float desiredZ = (dz / dist) * runSpeed;	
 		
 		desiredX += (rand()%100 - 50) * 0.01f * noiseAmount;
 		desiredZ += (rand()%100 - 50) * 0.01f * noiseAmount;
@@ -164,10 +182,10 @@ void Behavior::startChase(ws::Vec3f &pos)
 		velocity.z += (desiredZ - velocity.z) * steerStrength;		
 
 		float speed = std::sqrt(velocity.x*velocity.x + velocity.z*velocity.z);
-		if(speed > maxSpeed) 
+		if(speed > runSpeed) 
 		{
-			velocity.x = (velocity.x / speed) * maxSpeed;
-			velocity.z = (velocity.z / speed) * maxSpeed;
+			velocity.x = (velocity.x / speed) * runSpeed;
+			velocity.z = (velocity.z / speed) * runSpeed;
 		}		
 		
 		if(!nearTarget)
@@ -178,7 +196,7 @@ void Behavior::startChase(ws::Vec3f &pos)
 		else timer = 4;
 	};
 	
-	if(chaseGraphics) chaseGraphics();	
+	if(chaseGraphics) chaseGraphics();
 	lastState = state;
 }
 
@@ -205,7 +223,21 @@ void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 		currentShift = assets.mello.walking;
 	};
 	fleeGraphics = [&](){
+		
+		static bool soundID = 0;
+		soundID = !soundID;
+		channel = wav.getFreeChannel();
+		wav.open("ASSETS//melloScared"+ std::to_string(static_cast<int>(soundID)) +".wav",channel,false);
+		wav.play();
+		
 		currentShift = assets.mello.running;
+	};
+	dyingGraphics = [&](){
+		channel = wav.getFreeChannel();
+		wav.open("ASSETS//melloDie.wav",channel,false);
+		wav.play();
+		currentShift = assets.mello.dying;
+		alive = false;
 	};
 	
 	isNice = true;
@@ -228,9 +260,8 @@ void Mello::update(Map &map,Camera &camera,Assets &assets)
 	render->spritePtr->setTextureRect(ws::Shift(currentShift));
 	
 	if(shoot)
-	{
-		ws::Vec2f s = render->spritePtr->getScale();
-		currentShift = assets.mello.running;
+	{		
+		startDying();
 		shoot = false;
 	}
 	

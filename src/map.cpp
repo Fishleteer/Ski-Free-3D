@@ -59,11 +59,9 @@ void Map::makeLighting(Render* d,float visibleDistance)
 
 void Map::makeLighting(Renderer &renderer)
 {
-	auto nearby = renderer.grid.getNearby(renderer.camera.x,renderer.camera.z,renderer.camera.visible);
+	auto nearby = renderer.grid.getNearby(renderer.camera.x,renderer.camera.z,renderer.camera.visible + 100);
 	for(int a=0;a < nearby.size();a++)
-	{
 		makeLighting(nearby[a],renderer.camera.visible);
-	}
 } 
 
 ws::Vec3f Map::getTerrainNormal(float x, float z) 

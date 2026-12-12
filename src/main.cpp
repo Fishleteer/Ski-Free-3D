@@ -34,6 +34,11 @@ int main()
     if(n > 0 && n < MAX_PATH)
         std::filesystem::current_path(std::filesystem::path(buf).parent_path());
 	
+	
+	ws::Wav music;
+	music.open("ASSETS//song1.mid",-50,false);
+	music.play();
+	
 	Assets assets;
 	assets.init();
 	
@@ -42,12 +47,15 @@ int main()
 	
 	Renderer r3d;
 	map.makeTerrain("ASSETS//heightmap.png",r3d);
-	r3d.camera.visible = 200;
 	r3d.camera = Camera(map.width/2,0,map.depth/2);
+	r3d.camera.visible = 900;
 	r3d.camera.perspective = 600;
 
 	ws::Texture skyTex;
 	ws::Sprite skySpr;
+	
+	lightColor = lightColors[9];//dusk/twilight
+	
 	makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
 	skySpr.setTexture(skyTex);
 	
@@ -59,12 +67,13 @@ int main()
 	std::vector<std::unique_ptr<Mello>> mellos;
 	std::vector<Render*> decors;
 	
-	for(int a=0;a < 100;a++)
+	for(int a=0;a < 300;a++)
 	{
 		int x = std::rand()%map.width;
 		int z = std::rand()%map.depth;
 		Render* r = r3d.createRender("sprite",x,map.getHillHeight(x,z),z);
-		makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
+		if(a < 10)
+			makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
 		r->spritePtr->setTexture(assets.explo);
 		
 		int choice = std::rand()%6;
@@ -91,7 +100,7 @@ int main()
 		decors.push_back(r);
 	}
 	
-	for(int a=0;a < 50;a++)
+	for(int a=0;a < 500;a++)
 	{
 		int x = std::rand()%map.width;
 		int z = std::rand()%map.depth;
@@ -100,6 +109,16 @@ int main()
 		actors.push_back(mello.get());
 		mellos.push_back(std::move(mello));
 	}
+	
+	ws::Text text;
+	ws::Font font;
+	font.loadFromSystem("Georgia");
+	text.setFont(font);
+	text.setFillColor(ws::Hue::black);
+	text.setBorderWidth(3);
+	text.setBorderColor(ws::Hue::white);
+	text.setCharacterSize(25);
+	
 	//
 
 	ws::Window window(RES_WIDTH,RES_HEIGHT,"");
@@ -128,11 +147,40 @@ int main()
 				m->update(map,r3d.camera,assets);
 			Input::endTick();
 		}
+		player.look(r3d.camera,window);
+		
+		static bool startQuit = false;
+		if(ws::Global::getButton(ws::Key::Escape))
+		{
+			startQuit = true;
+			int dead = 0;
+			int maximum = mellos.size();
+			for(auto& m : mellos)
+			{
+				if(!m->alive)
+					dead++;
+			}
+			if(dead > 0)
+				text.setString("How could you be so cruel! \nYou just decreased the stupid mello population by " + std::to_string(dead) + " out of " + std::to_string(maximum) + "!");
+			else
+				text.setString("Thanks for playing! \nTry shooting some mellos next time though okay! ;)");
+			
+			text.setString(text.getString() + "\nClick Left to Quit...");
+			text.setOrigin(text.getBounds().width/2,text.getBounds().height/2);
+			text.setPosition(window.getView().getSize().x / 2,window.getView().getSize().y / 2);
+		}
 		
 		window.clear();
 		window.draw(skySpr);
 		r3d.draw(window);
 		player.draw(window);
+		if(startQuit)
+		{
+			window.draw(text);
+			
+			if(ws::Global::getButton(ws::Mouse::Left))
+				window.close();
+		}
 		window.display();
 	}
 	return 0;

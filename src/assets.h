@@ -14,7 +14,8 @@ class Assets
 		ws::ShiftData 
 		standing,
 		walking,
-		running
+		running,
+		dying
 		;
 		
 		Mello();

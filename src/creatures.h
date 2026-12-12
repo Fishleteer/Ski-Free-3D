@@ -32,6 +32,8 @@ class Actor
 	bool shoot = false;
 	float hitRadius = 0;
 	float hitHeight = 0;
+	
+	bool alive = true;
 };
 
 extern std::vector<Actor*> actors;
@@ -56,17 +58,17 @@ class Behavior
 	void startFlee(ws::Vec3f &pos);
 	void startChase(ws::Vec3f &pos);
 	void startWander();
+	void startDying();
 	
 
 	float gravity = 0.5;
     ws::Vec3f velocity = {0,0,0};
-    float maxSpeed = 2.0f;
-    float wanderSpeed = 0.2f;
 	float steerStrength = 0.5f;     // how quickly it turns (lower = more sluggish)
     float noiseAmount = 0.2f;       // random perturbation for inaccuracy
+	float walkSpeed = 0.2;
+	float runSpeed = 2;
 	
-	
-	std::function<void()> chaseGraphics,fleeGraphics,eatGraphics,wanderGraphics;
+	std::function<void()> chaseGraphics,fleeGraphics,eatGraphics,wanderGraphics,dyingGraphics;
 	
 	std::function<void()> process;
 	
@@ -76,8 +78,8 @@ class Mello : public Behavior, public Actor
 {
 	public:
 	
-	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
 	void update(Map &map,Camera &camera,Assets &assets);
 };
+
 

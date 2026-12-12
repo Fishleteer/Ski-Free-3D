@@ -23,6 +23,7 @@ class Player
 	void update(Camera &camera,ws::Window &window,Map &map);
 	void draw(ws::Window &window);
 	void getInput(Camera &camera);
+	void look(Camera &camera, ws::Window &window);
 };
 
 #endif

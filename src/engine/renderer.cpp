@@ -11,13 +11,17 @@ void Renderer::draw(ws::Window &window)
 	float cosPitch = camera.cosPitch;			
 	
 	//see a little less so that the map has a chance to set the lighting on the possible new visible ground.
-	sorted = grid.getNearby(camera.x,camera.z,camera.visible - 100);
+	sorted = grid.getNearby(camera.x,camera.z,camera.visible);
+	const float maxDistSq = camera.visible * camera.visible;
 	
     for(auto& r : sorted)
 	{
         float wx = (float)r->x - (float)camera.x;
         float wy = (float)r->y - (float)camera.y;
         float wz = (float)r->z - (float)camera.z;
+
+		// getNearby returns whole cells in a square, so trim to a circle
+		if(wx*wx + wz*wz > maxDistSq) { r->depth = -1.0f; continue; }
 		
         float yawZ   = wx * sinYaw   + wz * cosYaw;
         float pitchZ = wy * sinPitch + yawZ * cosPitch;

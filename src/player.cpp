@@ -27,11 +27,44 @@ void Player::getInput(Camera &camera)
 	gun->getInput();
 }
 
+void Player::look(Camera &camera, ws::Window &window)
+{
+    static bool captured = false;
+
+    if(!window.hasFocus())   // release the mouse on alt-tab
+    {
+        if(captured) ShowCursor(TRUE);
+        captured = false;
+        return;
+    }
+
+    POINT center = { GetSystemMetrics(SM_CXSCREEN) / 2,
+                     GetSystemMetrics(SM_CYSCREEN) / 2 };
+
+    if(captured)
+    {
+        POINT p;
+        if(GetCursorPos(&p))
+        {
+            constexpr float sensitivity = 0.003f;   // tune to taste
+            camera.yaw  += (p.x - center.x) * sensitivity;
+            camera.pitch = std::clamp(camera.pitch + (p.y - center.y) * sensitivity,
+                                      -1.2f, 1.2f);
+        }
+    }
+    else
+    {
+        ShowCursor(FALSE);
+        captured = true;
+    }
+
+    SetCursorPos(center.x, center.y);
+}
 
 void Player::update(Camera &camera,ws::Window &window,Map &map)	
 {
 	camera.getTrigs();
-	float floor = map.getHillHeight(camera.x,camera.z) - 50;
+	float floor = map.getHillHeight(camera.x,camera.z) - 80;
 	
 	//incrementally reach that position for smooth movement.
 	camera.y += (floor - camera.y) * 0.2;
@@ -55,36 +88,7 @@ void Player::update(Camera &camera,ws::Window &window,Map &map)
 	camera.y += velocity.y;
 	camera.z += velocity.z;	
 	
-	static const float mouseSensitivityYaw = 0.005f;
-	static const float mouseSensitivityPitch = 0.005f;
 
-	static ws::Vec2i lastMousePos{};
-	static bool hasLastMouse = false;
-
-	ws::Vec2i currentMousePos = Input::getPosition();
-	
-	if(!hasLastMouse || !window.hasFocus())
-	{
-		//first frame
-		lastMousePos = currentMousePos;
-		hasLastMouse = true;		
-	}
-	else
-	{
-		int deltaX = currentMousePos.x - lastMousePos.x;
-		int deltaY = currentMousePos.y - lastMousePos.y;
-
-		// get rid of one-frame jumps from accumilated deltas.
-		constexpr int maxDelta = 200;
-		if(std::abs(deltaX) <= maxDelta && std::abs(deltaY) <= maxDelta)
-		{
-			camera.yaw   += deltaX * mouseSensitivityYaw;
-			camera.pitch += deltaY * mouseSensitivityPitch;
-			camera.pitch  = std::clamp(camera.pitch, -1.57f, 1.57f);
-		}
-	}
-	lastMousePos = currentMousePos;
-	
 	if(light)
 		light->position = {camera.x,camera.y + 100,camera.z};
 	
