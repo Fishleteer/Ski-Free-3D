@@ -127,6 +127,18 @@ int main()
 	
 	Input::Sampler input;
 	
+	//Frames Per Second Timer.
+	ws::Text fpsText;
+	fpsText.setFont(font);
+	fpsText.setFillColor(ws::Hue::white);
+	fpsText.setCharacterSize(20);
+	fpsText.setPosition(10,10);
+	
+	float fpsTime = 0;
+	int frames = 0;
+	bool displayFPS = false;
+	//
+	
 	ws::Timer timer;
 	float tpf = 1.f/60.f;
 	float time = 0;
@@ -136,7 +148,22 @@ int main()
 		
 		map.update(r3d);
 		
-		time += timer.restart();
+		float dt = timer.restart();
+		time += dt;
+
+		fpsTime += dt;
+		frames++;
+		if(fpsTime >= 0.5f)   // refresh twice a second so it's readable
+		{
+			fpsText.setString("FPS: " + std::to_string((int)(frames / fpsTime + 0.5f)));
+			fpsTime = 0;
+			frames = 0;
+		}
+		if(Input::Key(ws::Key::F1,true))
+		{
+			displayFPS = !displayFPS;
+		}
+		
 		if(time > 0.25f) time = 0.25f; // don't spiral after a long stall
 		while(time > tpf)
 		{
@@ -181,6 +208,8 @@ int main()
 			if(ws::Global::getButton(ws::Mouse::Left))
 				window.close();
 		}
+		
+		if(displayFPS) window.draw(fpsText);
 		window.display();
 	}
 	return 0;

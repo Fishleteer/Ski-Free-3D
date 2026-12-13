@@ -3,15 +3,22 @@
 #define MAP_H
 
 #include "engine/engine.h"
-
+#include <cstdint>
+#include <string>
 
 class Map
 {
 	public:
 	
-	ws::Texture image;
-	int width = 8192;
-	int depth = 8192;
+	
+	static constexpr int STEP = 4;
+	std::vector<std::uint8_t> heights;
+	int cols = 0, rows = 0;
+	bool loadHeights(const std::string &path);	
+
+	//world coordinates. Never change even if the image is a different size. Image just adds contents to it.
+	int width = 10012;
+	int depth = 10012;
 	int density = 40;
 	int yDensity = 5;
 
