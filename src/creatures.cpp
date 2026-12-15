@@ -3,6 +3,7 @@
 #include <vector>
 #include "assets.h"
 #include "creatures.h"
+#include <random>
 
 Actor::Actor()
 {
@@ -14,6 +15,13 @@ std::vector<Actor*> actors;
 
 void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 {
+	if(!seededRandom)
+	{
+		std::random_device rd;
+		gen.seed(rd());
+		std::uniform_real_distribution<float> randomizer{0.0,1.0f};
+		seededRandom = true;
+	}
 	float dx = target.x - pos.x;
 	float dz = target.y - pos.z;
 	float dist = std::sqrt(dx*dx + dz*dz);	
@@ -53,7 +61,7 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 
 	velocity.x *= 0.9f;
 	velocity.z *= 0.9f;
-	velocity.y -= gravity;
+	velocity.y += gravity;
 
 	pos.x += velocity.x;
 	pos.y += velocity.y;
@@ -61,7 +69,7 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 
 	map.stayOnMap(pos);
 	float ground = map.getHillHeight(pos.x, pos.z);
-	if(pos.y <= ground)
+	if(pos.y >= ground)
 	{
 		pos.y = ground;
 		velocity.y = 0;
@@ -203,6 +211,7 @@ void Behavior::startChase(ws::Vec3f &pos)
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {		
 	pos = position;
+	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
 	if(!render || !render->spritePtr) return;
 	ws::Sprite &spr = *render->spritePtr;
@@ -249,6 +258,7 @@ void Mello::update(Map &map,Camera &camera,Assets &assets)
 {
 	if(!render || !render->spritePtr) return;
 	
+	
 	target = {camera.x,camera.z};
 	
 	updateBehavior(map,pos);
@@ -267,4 +277,143 @@ void Mello::update(Map &map,Camera &camera,Assets &assets)
 	
 }
 
+
+void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
+{		
+	pos = position;
+	
+	render = renderer.createRender("sprite",position.x,position.y,position.z);
+	if(!render || !render->spritePtr) return;
+	ws::Sprite &spr = *render->spritePtr;
+	
+	spr.setTexture(assets.mintKiller);
+	
+	spr.setTextureRect({0,0,60,60});
+	spr.setOrigin(spr.getTextureRect().width/2,spr.getTextureRect().height);
+	
+	hitRadius = spr.getTextureRect().width * 0.5f;
+	hitHeight = spr.getTextureRect().height  * 0.5f;	
+	
+	state = "wander";
+	targetRange = 300;
+	
+	wanderGraphics = [&](){
+		spr.setTextureRect({0,0,60,60});
+	};
+	chaseGraphics = [&](){
+		static ws::Wav music;
+		
+		if(music.path.empty() || music.getChannelStatusMCI(-50) != "playing")
+		{
+			if(music.open("ASSETS//song1-fast.mid",-50,false))
+				music.play();
+		}
+	};
+	dyingGraphics = [&](){
+		spr.setTextureRect({60*2,0,60,60});
+		alive = false;
+		
+		//channel = wav.getFreeChannel();
+		//wav.open("ASSETS//ouchDie.wav",channel,false);
+		//wav.play();
+		
+	};
+	
+	walkSpeed = runSpeed;
+	
+	isNice = false;
+	startWander();
+	
+
+}
+
+void MintKiller::updateCustomMovement()
+{
+	if(!render || !render->spritePtr)
+		return;
+	
+	jumpTimer -= 1.f/60.f;
+	if(jumpTimer <= 0 && wasOnGround)
+	{
+		if(state == "wander")
+		{
+			velocity.y = -5;
+			jumpTimer = 0.2;
+		}
+		if(state == "chase")
+		{
+			static int currentRoar = 1;
+			currentRoar = (currentRoar + 1) % 4;
+			
+			channel = wav.getFreeChannel();
+			wav.open("ASSETS//roar" + std::to_string(currentRoar+1) + ".wav",channel,false);
+			wav.setVolume(20);
+			wav.play();
+			
+			render->spritePtr->setTextureRect({60,0,60,60});
+		
+			//jump kaotically in differing directions.
+			// forward = from the mint toward you
+			float fx = target.x - pos.x, fz = target.y - pos.z;
+			float len = std::sqrt(fx*fx + fz*fz) + 0.001f;
+			fx /= len;
+			fz /= len;
+			
+			std::uniform_real_distribution<float> randSide(-7.0f, 7.0f);
+			float side = randSide(gen);
+			float forward = runSpeed + 5.0f; // the extra lunge
+			
+			// (-fz, fx) is sideways to forward
+			velocity.x = fx * forward - fz * side;
+			velocity.z = fz * forward + fx * side;
+			velocity.y = -5;
+			
+			std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+			jumpTimer = dist(gen);
+		}
+		wasOnGround = false;
+	}	
+	
+	
+}
+
+void MintKiller::update(Map &map,Camera &camera,Assets &assets)
+{
+	if(!render || !render->spritePtr) return;
+	
+	
+	target = {camera.x,camera.z};
+	
+	bool airborne = !wasOnGround;
+	float vx = velocity.x, vz = velocity.z;
+
+	updateBehavior(map,pos);
+
+	if(airborne && state == "chase")
+	{
+		// undo the chase steering when doing a random jump, keep the usual damping
+		velocity.x = vx * 0.9f;
+		velocity.z = vz * 0.9f;
+	}
+
+	render->x = pos.x;
+	render->y = pos.y;
+	render->z = pos.z;
+
+	
+	if(shoot)
+	{		
+		startDying();
+		shoot = false;
+	}
+	
+	if(pos.y >= map.getHillHeight(pos.x,pos.z))
+	{
+		wasOnGround = true; 
+		if(state != "dying")
+			render->spritePtr->setTextureRect({0,0,60,60});
+	}
+	//let the jump mechanism reset wasOnGround.
+	updateCustomMovement();
+}
 

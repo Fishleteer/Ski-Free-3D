@@ -21,8 +21,22 @@ class Assets
 		Mello();
 	}mello;
 	
+	struct Cane
+	{
+		ws::Texture texture;
+		ws::ShiftData
+		standing,
+		walking,
+		running,
+		dying,
+		eating
+		;
+		Cane();
+	};
+	
 	ws::Texture lamp;
 	ws::Texture explo;
+	ws::Texture mintKiller;
 	
 	void init();
 };

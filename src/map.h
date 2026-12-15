@@ -19,7 +19,7 @@ class Map
 	//world coordinates. Never change even if the image is a different size. Image just adds contents to it.
 	int width = 10012;
 	int depth = 10012;
-	int density = 40;
+	int density = 55;//40
 	int yDensity = 5;
 
 	float TERRAIN_RADIUS = 50;	

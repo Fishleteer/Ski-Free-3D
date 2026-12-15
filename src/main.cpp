@@ -54,7 +54,7 @@ int main()
 	ws::Texture skyTex;
 	ws::Sprite skySpr;
 	
-	lightColor = lightColors[9];//dusk/twilight
+	lightColor = lightColors[3];
 	
 	makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
 	skySpr.setTexture(skyTex);
@@ -65,15 +65,17 @@ int main()
 	//Temporarily put world objects here. Later actually put them in a class meant for map construction.
 	
 	std::vector<std::unique_ptr<Mello>> mellos;
+	std::vector<std::unique_ptr<MintKiller>> mints;
+	
 	std::vector<Render*> decors;
 	
-	for(int a=0;a < 300;a++)
+	for(int a=0;a < 1000;a++)
 	{
 		int x = std::rand()%map.width;
 		int z = std::rand()%map.depth;
 		Render* r = r3d.createRender("sprite",x,map.getHillHeight(x,z),z);
-		if(a < 10)
-			makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
+		
+		//makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
 		r->spritePtr->setTexture(assets.explo);
 		
 		int choice = std::rand()%6;
@@ -109,6 +111,17 @@ int main()
 		actors.push_back(mello.get());
 		mellos.push_back(std::move(mello));
 	}
+	
+	for(int a=0;a < 20;a++)
+	{
+		int x = std::rand()%map.width;
+		int z = std::rand()%map.depth;
+		auto mint = std::make_unique<MintKiller>();
+		mint->init({x,map.getHillHeight(x,z),z},assets,r3d);
+		actors.push_back(mint.get());
+		mints.push_back(std::move(mint));
+	}
+	
 	
 	ws::Text text;
 	ws::Font font;
@@ -160,9 +173,7 @@ int main()
 			frames = 0;
 		}
 		if(Input::Key(ws::Key::F1,true))
-		{
 			displayFPS = !displayFPS;
-		}
 		
 		if(time > 0.25f) time = 0.25f; // don't spiral after a long stall
 		while(time > tpf)
@@ -172,6 +183,9 @@ int main()
 			player.update(r3d.camera,window,map);
 			for(auto& m : mellos)
 				m->update(map,r3d.camera,assets);
+			//for(auto& m : mints)
+			//	m->update(map,r3d.camera,assets);
+			
 			Input::endTick();
 		}
 		player.look(r3d.camera,window);

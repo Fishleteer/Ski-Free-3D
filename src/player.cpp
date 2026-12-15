@@ -10,7 +10,7 @@
 
 void Player::init(Assets &assets)
 {
-	light = makePointLight({0,0,0},{1.0f, 0.7f, 0.3f},0.2,500);
+	//light = makePointLight({0,0,0},{1.0f, 0.7f, 0.3f},0.2,500);
 	gun = std::make_unique<Musket>();
 }
 
@@ -58,7 +58,8 @@ void Player::look(Camera &camera, ws::Window &window)
         captured = true;
     }
 
-    SetCursorPos(center.x, center.y);
+    if(window.hasFocus())
+		SetCursorPos(center.x, center.y);
 }
 
 void Player::update(Camera &camera,ws::Window &window,Map &map)	

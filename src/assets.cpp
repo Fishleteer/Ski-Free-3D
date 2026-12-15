@@ -17,9 +17,23 @@ Assets::Mello::Mello()
 	dying.loop = true;
 }
 
+Assets::Cane::Cane()
+{
+	standing.add(0,0,120,120);
+	standing.loop = true;
+	walking.delay = 0.5;
+	walking.add(0,0,120,120);
+	walking.add(120 * 1,120 * 1,120,120);
+	walking.add(120 * 2,120 * 2,120,120);
+	walking.add(120 * 3,120 * 3,120,120);
+	walking.loop = true;
+	
+}
+
 void Assets::init()
 {
 	mello.texture.loadFromFile("ASSETS//mello.png");
 	lamp.loadFromFile("ASSETS//lamp.png");
 	explo.loadFromFile("ASSETS//explo.png");
+	mintKiller.loadFromFile("ASSETS//MintKiller.png");
 };

@@ -5,7 +5,7 @@
 #include "assets.h"
 #include <winsimple-audio.hpp>
 #include <vector>
-
+#include <random>
 
 
 class Actor
@@ -67,12 +67,18 @@ class Behavior
     float noiseAmount = 0.2f;       // random perturbation for inaccuracy
 	float walkSpeed = 0.2;
 	float runSpeed = 2;
+	std::mt19937 gen;
 	
 	std::function<void()> chaseGraphics,fleeGraphics,eatGraphics,wanderGraphics,dyingGraphics;
 	
 	std::function<void()> process;
 	
+	private:
+	
+	bool seededRandom = false;
+	
 };
+
 
 class Mello : public Behavior, public Actor
 {
@@ -80,6 +86,18 @@ class Mello : public Behavior, public Actor
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
 	void update(Map &map,Camera &camera,Assets &assets);
+	
 };
 
+class MintKiller : public Behavior, public Actor
+{
+	public:
+	bool wasOnGround = true;
+	float jumpTimer = 0;
 
+	void updateCustomMovement();
+	
+	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
+	void update(Map &map,Camera &camera,Assets &assets);
+	
+};

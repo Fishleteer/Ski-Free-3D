@@ -6,7 +6,7 @@ OBJ = $(addsuffix .o,$(basename $(SRC)))
 
 LDFLAGS = -static
 
-bin/main.exe: $(OBJ)
+bin/Candivores.exe: $(OBJ)
 	g++ $(LDFLAGS) $(OBJ) -o $@ $(LDLIBS)
 
 %.o: %.cpp

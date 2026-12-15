@@ -16,6 +16,7 @@ void Renderer::draw(ws::Window &window)
 	
     for(auto& r : sorted)
 	{
+		grid.updateRender(r);
         float wx = (float)r->x - (float)camera.x;
         float wy = (float)r->y - (float)camera.y;
         float wz = (float)r->z - (float)camera.z;
@@ -54,7 +55,7 @@ void Renderer::draw(ws::Window &window)
 		{
 			r->roundPtr->setPosition(screenX,screenY);
 			r->roundPtr->setScale(scale,scale);
-			window.draw(*r->roundPtr);
+			r->roundPtr->drawTo(window);
 		}
 	}
 	

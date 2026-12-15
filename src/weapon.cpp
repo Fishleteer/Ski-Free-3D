@@ -67,7 +67,7 @@ void Gun::updateGun(Camera &camera)
 
 void Gun::drawGun(ws::Window &window)
 {
-    window.draw(sprite);
+    sprite.drawBlend(window.backBuffer);
 }
 
 
@@ -104,7 +104,7 @@ void Musket::onShoot(Camera &camera)
 		
 	for(auto& c : actors)
 	{
-		if(!c->render || !c->render->spritePtr) continue;
+		if(!c->render || !c->render->spritePtr || !c->alive) continue;
 
 		float sx, sy, scale;
 		if(!camera.project(c->pos.x, c->pos.y, c->pos.z, sx, sy, scale)) continue;
