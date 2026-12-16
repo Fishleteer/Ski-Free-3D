@@ -34,9 +34,13 @@ class Actor
 	float hitHeight = 0;
 	
 	bool alive = true;
+	std::string type = "";
+	
+	virtual ~Actor() = default;
+	virtual void update(Map& map, Camera& camera, Assets& assets) {}
 };
 
-extern std::vector<Actor*> actors;
+extern std::vector<std::unique_ptr<Actor>> actors;
 
 class Behavior
 {
@@ -85,7 +89,7 @@ class Mello : public Behavior, public Actor
 	public:
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
-	void update(Map &map,Camera &camera,Assets &assets);
+	void update(Map& map, Camera& camera, Assets& assets) override;
 	
 };
 
@@ -98,6 +102,5 @@ class MintKiller : public Behavior, public Actor
 	void updateCustomMovement();
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
-	void update(Map &map,Camera &camera,Assets &assets);
-	
+	void update(Map& map, Camera& camera, Assets& assets) override;
 };

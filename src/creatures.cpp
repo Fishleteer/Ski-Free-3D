@@ -10,7 +10,7 @@ Actor::Actor()
 	channel = wav.getFreeChannel();
 	wav.channel = channel;
 }
-std::vector<Actor*> actors;
+std::vector<std::unique_ptr<Actor>> actors;
 
 
 void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
@@ -209,7 +209,9 @@ void Behavior::startChase(ws::Vec3f &pos)
 }
 
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
-{		
+{	
+	type = "Mello";
+		
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
@@ -280,6 +282,7 @@ void Mello::update(Map &map,Camera &camera,Assets &assets)
 
 void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {		
+	type = "MintKiller";
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);

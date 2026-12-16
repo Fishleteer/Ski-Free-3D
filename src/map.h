@@ -34,6 +34,9 @@ class Map
 	ws::Vec3f getTerrainNormal(float x, float z);
 	void update(Renderer &renderer);
 	void stayOnMap(ws::Vec3f &pos);
+	
+	
+	std::vector<Render*> decors;
 };
 
 #endif

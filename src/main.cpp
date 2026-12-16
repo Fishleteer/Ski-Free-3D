@@ -12,6 +12,7 @@
 #include "assets.h"
 #include "creatures.h"
 #include "input.h"
+#include "script.h"
 
 #include <filesystem>
 
@@ -35,26 +36,22 @@ int main()
         std::filesystem::current_path(std::filesystem::path(buf).parent_path());
 	
 	
-	ws::Wav music;
-	music.open("ASSETS//song1.mid",-50,false);
-	music.play();
-	
 	Assets assets;
+	Map map;
+	Renderer r3d;
+	
 	assets.init();
 	
-	Map map;
-	std::cout << "Building Terrain...";
 	
-	Renderer r3d;
-	map.makeTerrain("ASSETS//heightmap.png",r3d);
-	r3d.camera = Camera(map.width/2,0,map.depth/2);
-	r3d.camera.visible = 900;
-	r3d.camera.perspective = 600;
+	POP::World world{assets,map,r3d};
+	std::cout << "Building World...";
+	POP::buildWorld("ASSETS/worlds/world1.script",world);
+
+
 
 	ws::Texture skyTex;
 	ws::Sprite skySpr;
 	
-	lightColor = lightColors[3];
 	
 	makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
 	skySpr.setTexture(skyTex);
@@ -62,66 +59,6 @@ int main()
 	Player player;
 	player.init(assets);
 
-	//Temporarily put world objects here. Later actually put them in a class meant for map construction.
-	
-	std::vector<std::unique_ptr<Mello>> mellos;
-	std::vector<std::unique_ptr<MintKiller>> mints;
-	
-	std::vector<Render*> decors;
-	
-	for(int a=0;a < 1000;a++)
-	{
-		int x = std::rand()%map.width;
-		int z = std::rand()%map.depth;
-		Render* r = r3d.createRender("sprite",x,map.getHillHeight(x,z),z);
-		
-		//makePointLight({x,map.getHillHeight(x,z) + 50,z},{1.0f,0.5f,0.2f},0.5,200);
-		r->spritePtr->setTexture(assets.explo);
-		
-		int choice = std::rand()%6;
-		ws::IntRect rect = {0,0,0,0};
-		switch(choice)
-		{
-			case 0:
-				rect = {0,74,93,45};break;
-			case 1:
-				rect = {240,74,128,51};break;
-			case 2:
-				rect = {116,761,98,115};break;
-			case 3:
-				rect = {368,995,56,121};break;//lolly 1 
-			case 4:
-				rect = {0,1486,124,126};break;//lolly 3
-			case 5:
-				rect = {88,1613,110,127};break;//lolly 2
-			default:
-				rect = {368,995,56,121};break;
-		}
-		r->spritePtr->setTextureRect(rect);
-		r->spritePtr->setOrigin(r->spritePtr->getTextureRect().width/2,r->spritePtr->getTextureRect().height - 10);
-		decors.push_back(r);
-	}
-	
-	for(int a=0;a < 500;a++)
-	{
-		int x = std::rand()%map.width;
-		int z = std::rand()%map.depth;
-		auto mello = std::make_unique<Mello>();
-		mello->init({x,map.getHillHeight(x,z),z},assets,r3d);
-		actors.push_back(mello.get());
-		mellos.push_back(std::move(mello));
-	}
-	
-	for(int a=0;a < 20;a++)
-	{
-		int x = std::rand()%map.width;
-		int z = std::rand()%map.depth;
-		auto mint = std::make_unique<MintKiller>();
-		mint->init({x,map.getHillHeight(x,z),z},assets,r3d);
-		actors.push_back(mint.get());
-		mints.push_back(std::move(mint));
-	}
-	
 	
 	ws::Text text;
 	ws::Font font;
@@ -181,11 +118,8 @@ int main()
 			time -= tpf;
 			player.getInput(r3d.camera);
 			player.update(r3d.camera,window,map);
-			for(auto& m : mellos)
-				m->update(map,r3d.camera,assets);
-			//for(auto& m : mints)
-			//	m->update(map,r3d.camera,assets);
-			
+			for(auto& c : actors)
+				c->update(map,r3d.camera,assets);
 			Input::endTick();
 		}
 		player.look(r3d.camera,window);
@@ -195,10 +129,12 @@ int main()
 		{
 			startQuit = true;
 			int dead = 0;
-			int maximum = mellos.size();
-			for(auto& m : mellos)
+			int maximum = 0;
+			for(auto& a : actors)
 			{
-				if(!m->alive)
+				if(a->type != "Mello")
+					continue;
+				if(!a->alive)
 					dead++;
 			}
 			if(dead > 0)

@@ -130,7 +130,7 @@ void Musket::onShoot(Camera &camera)
 		if(std::abs(aimX - sx) <= halfW && aimY >= top && aimY <= bottom)
 		{
 			bestT = depth;
-			best  = c;
+			best  = c.get();
 		}
 	}
 	
