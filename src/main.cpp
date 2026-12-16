@@ -134,6 +134,7 @@ int main()
 			{
 				if(a->type != "Mello")
 					continue;
+				maximum++;
 				if(!a->alive)
 					dead++;
 			}
