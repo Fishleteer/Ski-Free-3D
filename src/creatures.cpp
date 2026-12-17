@@ -301,7 +301,7 @@ void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	hitHeight = spr.getTextureRect().height  * 0.5f;	
 	
 	state = "wander";
-	targetRange = 300;
+	targetRange = renderer.camera.visible;
 	
 	wanderGraphics = [&](){
 		spr.setTextureRect({0,0,60,60});
@@ -339,6 +339,9 @@ void MintKiller::updateCustomMovement()
 		return;
 	
 	jumpTimer -= 1.f/60.f;
+	static float roarDelay = 0;
+	roarDelay -= 1.f/60.f;
+	
 	if(jumpTimer <= 0 && wasOnGround)
 	{
 		if(state == "wander")
@@ -351,16 +354,20 @@ void MintKiller::updateCustomMovement()
 			static int currentRoar = 1;
 			currentRoar = (currentRoar + 1) % 4;
 			
-			channel = wav.getFreeChannel();
-			wav.open("ASSETS//roar" + std::to_string(currentRoar+1) + ".wav",channel,false);
-			wav.setVolume(20);
-			wav.play();
-			
+			if(roarDelay <= 0)
+			{
+				channel = wav.getFreeChannel();
+				wav.open("ASSETS//roar" + std::to_string(currentRoar+1) + ".wav",channel,false);
+				wav.setVolume(20);
+				wav.play();
+				std::uniform_real_distribution<float> randDelay(0.3f, 1.5f);
+				roarDelay = randDelay(gen);
+			}
 			render->spritePtr->setTextureRect({60,0,60,60});
 		
 			//jump kaotically in differing directions.
 			// forward = from the mint toward you
-			float fx = target.x - pos.x, fz = target.y - pos.z;
+			float fx = target.x - pos.x, fz = target.z - pos.z;
 			float len = std::sqrt(fx*fx + fz*fz) + 0.001f;
 			fx /= len;
 			fz /= len;

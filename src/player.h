@@ -19,6 +19,10 @@ class Player
 	std::unique_ptr<Gun> gun;
 	ws::Vec2f dir{0.f, 0.f};
 	
+	float walkSpeed = 2;
+	float runSpeed = 4;
+	float speed = 2;
+	
 	void init(Assets &assets);
 	void update(Renderer &renderer,ws::Window &window,Map &map);
 	void draw(ws::Window &window);

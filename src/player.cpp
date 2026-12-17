@@ -23,6 +23,23 @@ void Player::getInput(Camera &camera)
 	if(Input::Key(ws::Key::S)) { dir.x -= camera.sinYaw; dir.y -= camera.cosYaw; }
 	if(Input::Key(ws::Key::A)) { dir.x -= camera.cosYaw; dir.y += camera.sinYaw; }
 	if(Input::Key(ws::Key::D)) { dir.x += camera.cosYaw; dir.y -= camera.sinYaw; }
+	static bool wasHiding = false;
+	if(Input::Key(ws::Key::Shift)) 
+	{
+		speed = runSpeed;
+		if(!gun->hiding && !wasHiding)
+		{
+			gun->hideGun();
+			wasHiding = true;
+		}
+	}
+	else 
+	{
+		speed = walkSpeed;
+		if(wasHiding)
+			gun->showGun();
+		wasHiding = false;
+	}
 	
 	gun->getInput();
 }
@@ -70,14 +87,12 @@ void Player::update(Renderer &r3d,ws::Window &window,Map &map)
 	//incrementally reach that position for smooth movement.
 	r3d.camera.y += (floor - r3d.camera.y) * 0.2;
 	
-	constexpr float constSpeed = 2.f;
-
 	// normalize so diagonal isn't faster
 	float len = std::sqrt(dir.x*dir.x + dir.y*dir.y);
 	if(len > 0.f)
 	{
-		velocity.x = dir.x / len * constSpeed;
-		velocity.z = dir.y / len * constSpeed;
+		velocity.x = dir.x / len * speed;
+		velocity.z = dir.y / len * speed;
 	}
 	else
 	{
