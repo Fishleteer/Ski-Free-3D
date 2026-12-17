@@ -62,13 +62,13 @@ void Player::look(Camera &camera, ws::Window &window)
 		SetCursorPos(center.x, center.y);
 }
 
-void Player::update(Camera &camera,ws::Window &window,Map &map)	
-{
-	camera.getTrigs();
-	float floor = map.getHillHeight(camera.x,camera.z) - 80;
+void Player::update(Renderer &r3d,ws::Window &window,Map &map)	
+{	
+	r3d.camera.getTrigs();
+	float floor = map.getHillHeight(r3d.camera.x,r3d.camera.z) - 80;
 	
 	//incrementally reach that position for smooth movement.
-	camera.y += (floor - camera.y) * 0.2;
+	r3d.camera.y += (floor - r3d.camera.y) * 0.2;
 	
 	constexpr float constSpeed = 2.f;
 
@@ -85,22 +85,22 @@ void Player::update(Camera &camera,ws::Window &window,Map &map)
 		velocity.z = 0.f;
 	}
 
-	camera.x += velocity.x;
-	camera.y += velocity.y;
-	camera.z += velocity.z;	
+	r3d.camera.x += velocity.x;
+	r3d.camera.y += velocity.y;
+	r3d.camera.z += velocity.z;	
 	
 
 	if(light)
-		light->position = {camera.x,camera.y + 100,camera.z};
+		light->position = {r3d.camera.x,r3d.camera.y + 100,r3d.camera.z};
 	
-	ws::Vec3f position = {camera.x,camera.y,camera.z};
+	ws::Vec3f position = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	map.stayOnMap(position);
-	camera.x = position.x;
-	camera.y = position.y;
-	camera.z = position.z;
+	r3d.camera.x = position.x;
+	r3d.camera.y = position.y;
+	r3d.camera.z = position.z;
 	
 	
-	gun->updateGun(camera);
+	gun->updateGun(r3d);
 }
 
 

@@ -26,11 +26,11 @@ class Gun
 	void hideGun();
 	void showGun();
     void getInput();
-	virtual void updateGun(Camera &camera);                
+	virtual void updateGun(Renderer &renderer);                
     virtual void drawGun(ws::Window &window);
 	
 protected:
-    virtual void onShoot(Camera &camera) {} 	
+    virtual void onShoot(Renderer &renderer) {} 	
 };
 
 class Musket : public Gun
@@ -39,7 +39,7 @@ public:
     explicit Musket();
 	
 protected:
-	void onShoot(Camera &camera) override;
+	void onShoot(Renderer &renderer) override;
 };
 
 

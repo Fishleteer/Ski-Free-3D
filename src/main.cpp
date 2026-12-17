@@ -117,9 +117,16 @@ int main()
 		{
 			time -= tpf;
 			player.getInput(r3d.camera);
-			player.update(r3d.camera,window,map);
+			player.update(r3d,window,map);
 			for(auto& c : actors)
-				c->update(map,r3d.camera,assets);
+			{
+				float dx = c->pos.x - r3d.camera.x;
+				float dz = c->pos.z - r3d.camera.z;
+				float dist = std::sqrt(dx*dx + dz*dz);
+				if(dist > r3d.camera.visible + 100) continue;
+
+				c->update(map,r3d,assets);
+			}
 			Input::endTick();
 		}
 		player.look(r3d.camera,window);
@@ -132,7 +139,7 @@ int main()
 			int maximum = 0;
 			for(auto& a : actors)
 			{
-				if(a->type != "Mello")
+				if(!dynamic_cast<Mello*>(a.get()))
 					continue;
 				maximum++;
 				if(!a->alive)

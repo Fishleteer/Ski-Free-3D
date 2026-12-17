@@ -51,7 +51,7 @@ void Gun::getInput()
 		shoot = true;
 }
 
-void Gun::updateGun(Camera &camera)
+void Gun::updateGun(Renderer &renderer)
 {
 
     flow.update();
@@ -60,7 +60,7 @@ void Gun::updateGun(Camera &camera)
 
     if(shoot) 
 	{
-        onShoot(camera);
+        onShoot(renderer);
         shoot = false;
     }
 }
@@ -78,7 +78,7 @@ Musket::Musket()
 	aimY = 115 * 2;
 }
 
-void Musket::onShoot(Camera &camera)
+void Musket::onShoot(Renderer &renderer)
 {
 	//musket specific firing only. All other gun stuff already ran in Gun::updateGun();
 	
@@ -88,55 +88,23 @@ void Musket::onShoot(Camera &camera)
 	
 	//shoot animation
 	//...
-	
+
 	//detect hit
-	ws::Vec3f dir = {
-		(float)(camera.cosPitch * camera.sinYaw),
-		(float)(camera.sinPitch),
-		(float)(camera.cosPitch * camera.cosYaw)
-	};
-	ws::Vec3f origin = {(float)camera.x,(float)camera.y,(float)camera.z };
+	Camera &camera = renderer.camera;
+	ws::Vec3f origin(camera.x,camera.y,camera.z);
+	ws::Vec3f target = camera.unproject(aimX,aimY,camera.visible);//getting the furthest point possible.
 	
-	const float MAX_RANGE  = camera.visible;
+	//step along the ray to that point and find a render.
+	Render* hit = Ray::castRay(renderer,origin,camera.visible,target);
+
+	if(!hit) return;
 	
-	Actor* best  = nullptr;
-	float bestT = MAX_RANGE;
-		
 	for(auto& c : actors)
 	{
-		if(!c->render || !c->render->spritePtr || !c->alive) continue;
-
-		float sx, sy, scale;
-		if(!camera.project(c->pos.x, c->pos.y, c->pos.z, sx, sy, scale)) continue;
-
-		float depth = camera.perspective / scale;
-		if(depth > bestT) continue;
-
-		auto* s = c->render->spritePtr;
-
-		// on-screen size of the sprite
-		float w = s->getTextureRect().width * std::abs(s->getScale().x);
-		float h = s->getTextureRect().height * std::abs(s->getScale().y);
-
-		// fraction trimmed from each side
-		const float PAD_X = 0.1f;
-		const float PAD_Y = 0.1f;
-
-		// (sx, sy) is bottom center
-		float halfW  = w * (0.5f - PAD_X);
-		float top    = sy - h * (1.0f - PAD_Y);
-		float bottom = sy - h * PAD_Y;
-
-		if(std::abs(aimX - sx) <= halfW && aimY >= top && aimY <= bottom)
+		if(c->render == hit && c->alive)
 		{
-			bestT = depth;
-			best  = c.get();
+			c->shoot = true;
+			break;
 		}
-	}
-	
-	if(best)
-	{
-		best->shoot = true;
-	}
-	shoot = false;
+	}	
 }

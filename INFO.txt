@@ -10,6 +10,8 @@ Candy Cane - safe grazing creature - tilts its head downwards to scrape the snow
 Hot chocolate monster - dangerous carnivore
 Gingerbread Man - dangerous carnivore
 Snowman - Extremely dangerous carnivore
+Chocolate bar - Dangerous carnivore (splits into separate smaller creatures when you shoot it.)
+
 
 
 
@@ -25,7 +27,7 @@ Actions:
 Map with hunted creature location.
 Trophy room
 Healthbar above creatures
-Blowtorch gun - limited damage
+Blowtorch gun - limited damage - melt chocolate or make brown mellos.
 Glue gun - slows down creatures - can shoot glue at the creatures or even be shot on the ground so that the creatures run over it and get stuck.
 Regular guns too
 

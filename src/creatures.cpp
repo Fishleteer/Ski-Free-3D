@@ -12,8 +12,7 @@ Actor::Actor()
 }
 std::vector<std::unique_ptr<Actor>> actors;
 
-
-void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
+void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 {
 	if(!seededRandom)
 	{
@@ -22,12 +21,18 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 		std::uniform_real_distribution<float> randomizer{0.0,1.0f};
 		seededRandom = true;
 	}
-	float dx = target.x - pos.x;
-	float dz = target.y - pos.z;
-	float dist = std::sqrt(dx*dx + dz*dz);	
-
-	nearTarget = dist < targetRange;
 	
+	float dx = target.x - ref.pos->x;
+	float dz = target.z - ref.pos->z;
+	float dist = std::sqrt(dx*dx + dz*dz);
+
+	nearTarget = false;
+	if(dist < targetRange)
+	{
+		ws::Vec3f eye(ref.pos->x, ref.pos->y - ref.size.y * 0.5f, ref.pos->z);
+		//in sight if nothing is in the way
+		nearTarget = !Ray::castRay(r3d,eye,dist,target,ref.render);
+	}	
 	
 	if(isNice)
 	{
@@ -38,7 +43,7 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startFlee(pos);
+				startFlee(*ref.pos);
 		}
 		//eat
 		if(state == "eat")
@@ -55,7 +60,7 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startChase(pos);
+				startChase(*ref.pos);
 		}
 	}
 
@@ -63,15 +68,15 @@ void Behavior::updateBehavior(Map &map,ws::Vec3f &pos)
 	velocity.z *= 0.9f;
 	velocity.y += gravity;
 
-	pos.x += velocity.x;
-	pos.y += velocity.y;
-	pos.z += velocity.z;
+	ref.pos->x += velocity.x;
+	ref.pos->y += velocity.y;
+	ref.pos->z += velocity.z;
 
-	map.stayOnMap(pos);
-	float ground = map.getHillHeight(pos.x, pos.z);
-	if(pos.y >= ground)
+	map.stayOnMap(*ref.pos);
+	float ground = map.getHillHeight(ref.pos->x, ref.pos->z);
+	if(ref.pos->y >= ground)
 	{
-		pos.y = ground;
+		ref.pos->y = ground;
 		velocity.y = 0;
 	}
 
@@ -120,7 +125,7 @@ void Behavior::startFlee(ws::Vec3f &pos)
 		//flee target
 		
 		float dx = target.x - pos.x;
-		float dz = target.y - pos.z;
+		float dz = target.z - pos.z;
 		float dist = std::sqrt(dx*dx + dz*dz);	
 		if(dist < 0.01)
 			return;
@@ -175,7 +180,7 @@ void Behavior::startChase(ws::Vec3f &pos)
 		//flee target
 		
 		float dx = target.x - pos.x;
-		float dz = target.y - pos.z;
+		float dz = target.z - pos.z;
 		float dist = std::sqrt(dx*dx + dz*dz);	
 		if(dist < 0.01)
 			return;
@@ -210,8 +215,6 @@ void Behavior::startChase(ws::Vec3f &pos)
 
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {	
-	type = "Mello";
-		
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
@@ -256,14 +259,15 @@ void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 
 }
 
-void Mello::update(Map &map,Camera &camera,Assets &assets)
+void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 {
 	if(!render || !render->spritePtr) return;
 	
 	
-	target = {camera.x,camera.z};
+	target = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	
-	updateBehavior(map,pos);
+	ActorDataRef ref = {&pos,render->spritePtr->getSize(),render};
+	updateBehavior(map,r3d,ref);
 
 	render->x = pos.x;
 	render->y = pos.y;
@@ -281,8 +285,7 @@ void Mello::update(Map &map,Camera &camera,Assets &assets)
 
 
 void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
-{		
-	type = "MintKiller";
+{
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
@@ -380,17 +383,18 @@ void MintKiller::updateCustomMovement()
 	
 }
 
-void MintKiller::update(Map &map,Camera &camera,Assets &assets)
+void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 {
 	if(!render || !render->spritePtr) return;
 	
 	
-	target = {camera.x,camera.z};
+	target = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	
 	bool airborne = !wasOnGround;
 	float vx = velocity.x, vz = velocity.z;
 
-	updateBehavior(map,pos);
+	ActorDataRef ref = {&pos,render->spritePtr->getSize(),render};
+	updateBehavior(map,r3d,ref);
 
 	if(airborne && state == "chase")
 	{

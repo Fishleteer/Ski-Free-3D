@@ -34,13 +34,19 @@ class Actor
 	float hitHeight = 0;
 	
 	bool alive = true;
-	std::string type = "";
 	
 	virtual ~Actor() = default;
-	virtual void update(Map& map, Camera& camera, Assets& assets) {}
+	virtual void update(Map &map,Renderer &r3d, Assets& assets) {}
 };
 
 extern std::vector<std::unique_ptr<Actor>> actors;
+
+struct ActorDataRef
+{
+	ws::Vec3f *pos;
+	ws::Vec2f size;
+	Render *render;
+};
 
 class Behavior
 {
@@ -48,7 +54,7 @@ class Behavior
 	bool isNice = true;
 	std::string state = "wander";
 	std::string lastState = "";
-	ws::Vec2f target = {0,0};
+	ws::Vec3f target = {0,0,0};
 	float targetRange = 200;
 	bool nearTarget = false;
 	
@@ -58,7 +64,7 @@ class Behavior
 	float jumpDelay = 0;
 	float maxJumpDelay = 0;	
 	
-	void updateBehavior(Map &map,ws::Vec3f &pos);
+	void updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref);
 	void startFlee(ws::Vec3f &pos);
 	void startChase(ws::Vec3f &pos);
 	void startWander();
@@ -89,7 +95,7 @@ class Mello : public Behavior, public Actor
 	public:
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
-	void update(Map& map, Camera& camera, Assets& assets) override;
+	void update(Map &map,Renderer &r3d, Assets& assets) override;
 	
 };
 
@@ -102,5 +108,5 @@ class MintKiller : public Behavior, public Actor
 	void updateCustomMovement();
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
-	void update(Map& map, Camera& camera, Assets& assets) override;
+	void update(Map &map,Renderer &r3d, Assets& assets) override;
 };

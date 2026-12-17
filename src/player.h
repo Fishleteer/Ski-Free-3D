@@ -20,7 +20,7 @@ class Player
 	ws::Vec2f dir{0.f, 0.f};
 	
 	void init(Assets &assets);
-	void update(Camera &camera,ws::Window &window,Map &map);
+	void update(Renderer &renderer,ws::Window &window,Map &map);
 	void draw(ws::Window &window);
 	void getInput(Camera &camera);
 	void look(Camera &camera, ws::Window &window);
