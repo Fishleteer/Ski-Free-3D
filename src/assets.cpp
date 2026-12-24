@@ -36,4 +36,5 @@ void Assets::init()
 	lamp.loadFromFile("ASSETS//lamp.png");
 	explo.loadFromFile("ASSETS//explo.png");
 	mintKiller.loadFromFile("ASSETS//MintKiller.png");
+	gage.loadFromFile("ASSETS//gage.png");
 };

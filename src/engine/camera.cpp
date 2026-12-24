@@ -12,7 +12,9 @@ void Camera::getTrigs()
 	sinYaw = std::sin(yaw);
 	cosYaw = std::cos(yaw);
 	sinPitch = std::sin(pitch);
-	cosPitch = std::cos(pitch);				
+	cosPitch = std::cos(pitch);	
+    sinRoll  = std::sin(roll);
+    cosRoll  = std::cos(roll);	
 }
 
 bool Camera::project(float x,float y,float z,float &screenX,float &screenY,float &scale)
@@ -29,9 +31,10 @@ bool Camera::project(float x,float y,float z,float &screenX,float &screenY,float
 	float pitchY = yawY * cosPitch - yawZ * sinPitch;
 	float pitchZ = yawY * sinPitch + yawZ * cosPitch;
 	
-	float rotX = pitchX;
-	float rotY = pitchY;
-	float rotZ = pitchZ;
+    //roll
+    float rotX = pitchX * cosRoll - pitchY * sinRoll;
+    float rotY = pitchX * sinRoll + pitchY * cosRoll;
+    float rotZ = pitchZ;	
 	
 	relativeX = rotX;
 	relativeZ = rotZ;
@@ -52,6 +55,11 @@ ws::Vec3f Camera::unproject(float screenX, float screenY, float depth)
 	float relX = (screenX - 960.0f/2.0f) * depth / perspective;
 	float relY = (screenY - 540.0f/2.0f) * depth / perspective;
 	float relZ = depth;
+
+    // Inverse roll
+    float pitchX =  relX * cosRoll + relY * sinRoll;
+    float pitchY = -relX * sinRoll + relY * cosRoll;
+    float pitchZ =  relZ;
 
 	// Inverse pitch rotation
 	float yawX = relX;

@@ -37,6 +37,7 @@ class Assets
 	ws::Texture lamp;
 	ws::Texture explo;
 	ws::Texture mintKiller;
+	ws::Texture gage;
 	
 	void init();
 };

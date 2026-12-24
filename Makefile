@@ -1,5 +1,5 @@
 CXXFLAGS = -Isrc/winsimple -Isrc/engine -Isrc/FlowManager -MMD -MP -O2
-LDLIBS   = -lgdi32 -lgdiplus -luser32 -lole32 -lwinmm
+LDLIBS   = -lgdi32 -lgdiplus -luser32 -lole32
 
 SRC = $(wildcard src/*.cpp src/engine/*.cpp src/FlowManager/*.c)
 OBJ = $(addsuffix .o,$(basename $(SRC)))

@@ -3,7 +3,6 @@
 #include "map.h"
 #include "player.h"
 #include "assets.h"
-#include <winsimple-audio.hpp>
 #include <vector>
 #include <random>
 
@@ -14,7 +13,6 @@ class Actor
 	
 	Actor();
 	
-	ws::Wav wav;
 	std::vector<std::string> events;
 
 	ws::Timer timer;
@@ -33,6 +31,7 @@ class Actor
 	float hitRadius = 0;
 	float hitHeight = 0;
 	
+	float life = 100;
 	bool alive = true;
 	
 	virtual ~Actor() = default;
@@ -83,10 +82,36 @@ class Behavior
 	
 	std::function<void()> process;
 	
+	float killRange = 0;                  // > 0 makes this creature deadly (triggers the death scene)
+    std::function<void()> killGraphics;   // sprite frame for each hop during the death scene
+    bool  inDeathScene = false;           // refreshed every tick; custom movement must skip when true
+    float hopTimer = 0;
+	
 	private:
 	
 	bool seededRandom = false;
 	
+};
+
+
+class Gage : public ws::Sprite
+{
+	private:
+	float val = 0;
+	float start = 0;
+	float total = 0;
+	ws::IntRect fullRect = {0,0,0,0};
+	ws::IntRect emptyRect = {0,0,0,0};
+
+	public:
+
+	void setRange(float start,float total);
+	void setValue(float value);
+
+	void setEmptyRect(ws::IntRect rect);
+	void setFullRect(ws::IntRect rect);
+
+	void overlay(ws::Window &window,float x,float y,float scale);
 };
 
 
@@ -102,6 +127,7 @@ class Mello : public Behavior, public Actor
 class MintKiller : public Behavior, public Actor
 {
 	public:
+	Gage gage;
 	bool wasOnGround = true;
 	float jumpTimer = 0;
 

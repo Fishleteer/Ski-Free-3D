@@ -12,6 +12,7 @@ class Camera
 	double x=0,y=0,z=0;
 	float yaw = 0;
 	float pitch = 0;
+	float roll = 0;
 	
 	int perspective = 300;
 	int visible = 800;
@@ -20,6 +21,9 @@ class Camera
 	double cosYaw = 0;
 	double sinPitch = 0;
 	double cosPitch = 0;
+	double sinRoll = 0;
+	double cosRoll = 0;
+	
 
 	Camera(double x = 0,double y = 0,double z = 0);
 	void getTrigs();	

@@ -4,14 +4,12 @@
 #include "player.h"
 #include "map.h"
 #include "assets.h"
-#include "weapon.h"
 #include "input.h"
-
+#include "audio.h"
 
 void Player::init(Assets &assets)
 {
 	//light = makePointLight({0,0,0},{1.0f, 0.7f, 0.3f},0.2,500);
-	gun = std::make_unique<Musket>();
 }
 
 void Player::getInput(Camera &camera)
@@ -27,9 +25,9 @@ void Player::getInput(Camera &camera)
 	if(Input::Key(ws::Key::Shift)) 
 	{
 		speed = runSpeed;
-		if(!gun->hiding && !wasHiding)
+		if(!tools.gun->hiding && !wasHiding)
 		{
-			gun->hideGun();
+			tools.gun->hideGun();
 			wasHiding = true;
 		}
 	}
@@ -37,11 +35,9 @@ void Player::getInput(Camera &camera)
 	{
 		speed = walkSpeed;
 		if(wasHiding)
-			gun->showGun();
+			tools.gun->showGun();
 		wasHiding = false;
 	}
-	
-	gun->getInput();
 }
 
 void Player::look(Camera &camera, ws::Window &window)
@@ -114,12 +110,12 @@ void Player::update(Renderer &r3d,ws::Window &window,Map &map)
 	r3d.camera.y = position.y;
 	r3d.camera.z = position.z;
 	
-	
-	gun->updateGun(r3d);
+	AudioSetListener(r3d.camera.x, r3d.camera.y, r3d.camera.z, r3d.camera.sinYaw, 0.0f, r3d.camera.cosYaw);
+	tools.update(r3d);
 }
 
 
 void Player::draw(ws::Window &window)
 {
-	gun->drawGun(window);
+	tools.draw(window);
 }

@@ -2,6 +2,22 @@
 #include <memory>//for unique_ptr
 #include <algorithm>
 
+void Render::drawDefault(ws::Window &window,float sx,float sy,float scale)
+{
+	if(spritePtr)
+	{
+		spritePtr->setPosition(sx, sy);
+		spritePtr->setScale(scale, scale);
+		spritePtr->drawBlend(window.backBuffer);
+	}
+	if(roundPtr)
+	{
+		roundPtr->setPosition(sx, sy);
+		roundPtr->setScale(scale, scale);
+		roundPtr->drawTo(window);
+	}
+}
+
 void Renderer::draw(ws::Window &window)
 {
 	camera.getTrigs();
@@ -45,18 +61,10 @@ void Renderer::draw(ws::Window &window)
 		if(!camera.project(r->x,r->y,r->z,screenX,screenY,scale))
 			continue;
 		
-		if(r->spritePtr) 
-		{
-			r->spritePtr->setPosition(screenX,screenY);
-			r->spritePtr->setScale(scale,scale);
-			r->spritePtr->drawBlend(window.backBuffer);
-		}
-		if(r->roundPtr)
-		{
-			r->roundPtr->setPosition(screenX,screenY);
-			r->roundPtr->setScale(scale,scale);
-			r->roundPtr->drawTo(window);
-		}
+		if(r->customDraw)
+			r->customDraw(*r,window,screenX,screenY,scale);
+		else
+			r->drawDefault(window,screenX,screenY,scale);
 	}
 	
 }
@@ -79,6 +87,40 @@ Render* Renderer::createRender(std::string type,float x,float y,float z)
 	r->z = z;
 	grid.addRender(r);
 	return r;
+}
+
+void Renderer::removeRender(Render *r)
+{
+	if(!r) return;
+
+	auto it = std::find_if(renders.begin(),renders.end(),[r](const std::unique_ptr<Render>& p) { 
+		return p.get() == r; 
+	});
+	if(it == renders.end()) return;	
+	
+	grid.removeRender(r);
+	sorted.erase(std::remove(sorted.begin(), sorted.end(), r), sorted.end());
+	
+	if(r->spritePtr)
+	{
+		ws::Sprite* s = r->spritePtr;
+		sprites.erase(std::remove_if(sprites.begin(), sprites.end(),
+			[s](const std::unique_ptr<ws::Sprite>& p) { 
+				return p.get() == s; 
+			}),
+			sprites.end());
+	}
+	if(r->roundPtr)
+	{
+		ws::Round* c = r->roundPtr;
+		rounds.erase(std::remove_if(rounds.begin(), rounds.end(),
+			[c](const std::unique_ptr<ws::Round>& p) { 
+				return p.get() == c; 
+			}),
+			rounds.end());
+	}
+
+	renders.erase(it);
 }
 
 void Renderer::reserveExtra(std::string type,int extra)

@@ -7,7 +7,7 @@
 #include <memory>
 #include <engine.h>
 #include "map.h"
-#include "weapon.h"
+#include "tools.h"
 
 class Assets;
 
@@ -16,7 +16,7 @@ class Player
 	public:
 	ws::Vec3f velocity = {0,0,0};
 	PointLight *light = nullptr;
-	std::unique_ptr<Gun> gun;
+	Tools tools;
 	ws::Vec2f dir{0.f, 0.f};
 	
 	float walkSpeed = 2;

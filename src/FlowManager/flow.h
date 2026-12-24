@@ -245,9 +245,18 @@ class FlowReadWrite
 			
 			//write pixrun image
 			out.write(reinterpret_cast<const char*>(file.data()),file.size());			
-			
+			++written;
 		}
 
+		out.seekp(countPos);
+		out.write(reinterpret_cast<const char*>(&written), sizeof(written));
+
+		out.flush();
+		if(!out)
+		{
+			std::cerr << "Flow: write failed\n";
+			return;
+		}
 		out.close();
 	}
 	
@@ -335,9 +344,6 @@ class Flow
 	{
 		if(!stream)
 			return false;
-		if(m_clears && activeCanvas)
-			memset(activeCanvas->getBITS(),0,(size_t)activeCanvas->getSize().x * activeCanvas->getSize().y * 4);
-		
 		streamPtr = &stream;
 		if(!data.readFromStream(*streamPtr,totalFrames))
 			return false;

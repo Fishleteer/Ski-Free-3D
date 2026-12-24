@@ -1,15 +1,13 @@
 #include "engine/engine.h"
-#include <winsimple-audio.hpp>
 #include <vector>
 #include "assets.h"
 #include "creatures.h"
 #include <random>
+#include "death.h"
+#include "audio.h"
 
 Actor::Actor()
-{
-	channel = wav.getFreeChannel();
-	wav.channel = channel;
-}
+{}
 std::vector<std::unique_ptr<Actor>> actors;
 
 void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
@@ -124,10 +122,12 @@ void Behavior::startFlee(ws::Vec3f &pos)
 	{
 		//flee target
 		
-		float dx = target.x - pos.x;
-		float dz = target.z - pos.z;
-		float dist = std::sqrt(dx*dx + dz*dz);	
-		if(dist < 0.01)
+		float dx = target.x - pos.x;//distance between two points 
+		float dz = target.z - pos.z;//distance between two points 
+		//undo the squareness by getting square root.	
+		float dist = std::sqrt(dx*dx + dz*dz);
+		//now a literal distance can be checked no matter where the vector is pointing.
+		if(dist < 0.01) 
 			return;
 		
 		float desiredX = (dx / dist) * runSpeed;
@@ -213,6 +213,42 @@ void Behavior::startChase(ws::Vec3f &pos)
 	lastState = state;
 }
 
+
+void Gage::setRange(float start,float total)
+{
+	this->start = start;
+	this->total = total;
+}
+void Gage::setValue(float value)
+{this->val = value;}
+void Gage::setEmptyRect(ws::IntRect rect)
+{emptyRect = rect;}
+void Gage::setFullRect(ws::IntRect rect)
+{fullRect = rect;}
+
+void Gage::overlay(ws::Window &window,float x,float y,float scale)
+{
+	float range = total - start;
+	float ratio = range != 0 ? (val - start) / range : 0;
+	if(ratio < 0) ratio = 0;
+	if(ratio > 1) ratio = 1;
+
+	setOrigin(fullRect.width / 2,fullRect.height);
+	setScale(scale,scale);
+	setPosition(x,y);
+
+	setTextureRect(emptyRect);
+	drawBlend(window.backBuffer);
+
+	int valueWidth = static_cast<int>(fullRect.width * ratio);
+	if(valueWidth > 0)
+	{
+		setTextureRect({fullRect.left, fullRect.top, valueWidth, fullRect.height});
+		drawBlend(window.backBuffer);
+	}
+}
+
+
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {	
 	pos = position;
@@ -233,24 +269,20 @@ void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	targetRange = 200;
 	
 	//this doesn't handle movement. It handles graphics for behaviors.
-	wanderGraphics = [&](){
-		currentShift = assets.mello.walking;
+	wanderGraphics = [this,s = assets.mello.walking](){
+		currentShift = s;
 	};
-	fleeGraphics = [&](){
+	fleeGraphics = [this,s = assets.mello.running](){
 		
-		static bool soundID = 0;
+		static bool soundID = false;
 		soundID = !soundID;
-		channel = wav.getFreeChannel();
-		wav.open("ASSETS//melloScared"+ std::to_string(static_cast<int>(soundID)) +".wav",channel,false);
-		wav.play();
-		
-		currentShift = assets.mello.running;
+		PlayVoice3D("ASSETS//melloScared" + std::to_string(static_cast<int>(soundID)) + ".wav", 
+		pos.x, pos.y, pos.z, this);
+		currentShift = s;
 	};
-	dyingGraphics = [&](){
-		channel = wav.getFreeChannel();
-		wav.open("ASSETS//melloDie.wav",channel,false);
-		wav.play();
-		currentShift = assets.mello.dying;
+	dyingGraphics = [this,s = assets.mello.dying](){
+		PlayVoice("ASSETS//melloDie.wav",this);
+		currentShift = s;
 		alive = false;
 	};
 	
@@ -263,6 +295,7 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 {
 	if(!render || !render->spritePtr) return;
 	
+	SetVoicePosition(this, pos.x, pos.y, pos.z);
 	
 	target = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	
@@ -280,7 +313,6 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 		startDying();
 		shoot = false;
 	}
-	
 }
 
 
@@ -303,20 +335,16 @@ void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	state = "wander";
 	targetRange = renderer.camera.visible;
 	
-	wanderGraphics = [&](){
-		spr.setTextureRect({0,0,60,60});
+	wanderGraphics = [this](){
+		this->render->spritePtr->setTextureRect({0,0,60,60});
 	};
-	chaseGraphics = [&](){
-		static ws::Wav music;
+	chaseGraphics = [](){
 		
-		if(music.path.empty() || music.getChannelStatusMCI(-50) != "playing")
-		{
-			if(music.open("ASSETS//song1-fast.mid",-50,false))
-				music.play();
-		}
+		if (!IsChannelBusy(CH_MUSIC) || GetChannelPath(CH_MUSIC) != "ASSETS//song1-fast.ogg")
+			PlayAudio("ASSETS//song1-fast.ogg", CH_MUSIC, false, true);
 	};
-	dyingGraphics = [&](){
-		spr.setTextureRect({60*2,0,60,60});
+	dyingGraphics = [this](){
+		this->render->spritePtr->setTextureRect({60*2,0,60,60});
 		alive = false;
 		
 		//channel = wav.getFreeChannel();
@@ -330,13 +358,26 @@ void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	isNice = false;
 	startWander();
 	
+	gage.setEmptyRect({0,0,55,7});
+	gage.setFullRect({0,7,55,7});
+	gage.setRange(0,100);
+	gage.setValue(life);	
+	gage.setTexture(assets.gage);
+	
+	render->customDraw = [this](Render &r, ws::Window &window, float x, float y, float scale)
+	{
+		r.drawDefault(window, x, y, scale);
 
+		if(alive) gage.overlay(window, x, y - r.spritePtr->getVisualHeight() - 10, scale);
+	};
 }
 
 void MintKiller::updateCustomMovement()
 {
 	if(!render || !render->spritePtr)
 		return;
+	
+	SetVoicePosition(this, pos.x, pos.y, pos.z);
 	
 	jumpTimer -= 1.f/60.f;
 	static float roarDelay = 0;
@@ -356,10 +397,10 @@ void MintKiller::updateCustomMovement()
 			
 			if(roarDelay <= 0)
 			{
-				channel = wav.getFreeChannel();
-				wav.open("ASSETS//roar" + std::to_string(currentRoar+1) + ".wav",channel,false);
-				wav.setVolume(20);
-				wav.play();
+				
+				PlayVoice3D("ASSETS//roar" + std::to_string(currentRoar+1) + ".wav",
+				pos.x,pos.y,pos.z,this);
+				
 				std::uniform_real_distribution<float> randDelay(0.3f, 1.5f);
 				roarDelay = randDelay(gen);
 			}
@@ -416,10 +457,23 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 
 	
 	if(shoot)
-	{		
-		startDying();
+	{	
+		if(life <= 0)
+			startDying();
 		shoot = false;
 	}
+
+    if(!deathSequence.isFrozen() && state == "chase")
+    {
+        float dx = static_cast<float>(r3d.camera.x) - pos.x;
+        float dz = static_cast<float>(r3d.camera.z) - pos.z;
+        float dist = std::sqrt(dx * dx + dz * dz);
+
+        if(dist < 30.0f) 
+        {
+            deathSequence.show();
+        }
+    }
 	
 	if(pos.y >= map.getHillHeight(pos.x,pos.z))
 	{
@@ -429,5 +483,7 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 	}
 	//let the jump mechanism reset wasOnGround.
 	updateCustomMovement();
+	
+	gage.setValue(life);
 }
 

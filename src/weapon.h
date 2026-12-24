@@ -9,7 +9,13 @@ class Gun
 	ws::Texture texture;
 	ws::Sprite sprite;
 	Flow flow;
-
+	
+	struct Smoke
+	{
+		Render* render;
+		Flow flow;
+	};
+	std::vector<Smoke> smokes;
 	
 	std::string name = "";
 	bool stable = false;
@@ -26,6 +32,8 @@ class Gun
 	void hideGun();
 	void showGun();
     void getInput();
+	void updateSmokes(Renderer &renderer);
+	void createSmoke(Renderer &renderer,ws::Vec3f pos);
 	virtual void updateGun(Renderer &renderer);                
     virtual void drawGun(ws::Window &window);
 	
@@ -37,7 +45,7 @@ class Musket : public Gun
 {
 public:
     explicit Musket();
-	
+	float damage = 100/3;
 protected:
 	void onShoot(Renderer &renderer) override;
 };

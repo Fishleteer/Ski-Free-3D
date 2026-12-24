@@ -116,6 +116,7 @@ namespace POP
 		}
 		file.close();
 		
+		PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
 		return true;
 	}
 }

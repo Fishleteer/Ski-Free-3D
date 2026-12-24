@@ -17,6 +17,9 @@ struct Render
 	
 	std::optional<long long> cell;//grid membership
 	ws::Hue baseColor = ws::Hue::white;
+	
+	std::function<void(Render&, ws::Window&, float sx, float sy, float scale)> customDraw = nullptr;
+	void drawDefault(ws::Window &window, float sx, float sy, float scale);
 };
 
 
@@ -35,6 +38,7 @@ class Renderer
 	
 	void draw(ws::Window &window);
 	Render* createRender(std::string type,float x,float y,float z);
+	void removeRender(Render *r);
 	void reserveExtra(std::string type,int extra);
 };
 
