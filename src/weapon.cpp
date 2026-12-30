@@ -150,6 +150,11 @@ void Musket::onShoot(Renderer &renderer)
 	}	
 
 
-	//soundToCreatures([](Actor* a)
-	//{a->heardTarget = true;},{camera.x,camera.y,camera.z},camera.visible);	
+	soundToCreatures([](Actor* a)
+	{
+		if(a->isNice)
+			a->fleeing();
+		else
+			a->chasing();
+	},origin,camera.visible);	
 }

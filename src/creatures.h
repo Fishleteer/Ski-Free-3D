@@ -33,6 +33,7 @@ class Actor
 	
 	float life = 99;
 	bool alive = true;
+	bool isNice = true;
 	
 	virtual ~Actor() = default;
 	virtual void update(Map &map,Renderer &r3d, Assets& assets) {}
@@ -48,7 +49,7 @@ class Actor
 	
 };
 
-extern void soundToCreatures(std::function<void(Actor &a)> action,const ws::Vec3f &from, float radius);
+extern void soundToCreatures(std::function<void(Actor* a)> action,const ws::Vec3f &from, float radius);
 extern void callToCreatures(const std::string &sound,const ws::Vec3f &from, float radius = 400.f);
 
 extern std::vector<std::unique_ptr<Actor>> actors;
@@ -56,7 +57,6 @@ extern std::vector<std::unique_ptr<Actor>> actors;
 class Behavior : public Actor
 {
 	public:
-	bool isNice = true;
 	std::string state = "wander";
 	std::string lastState = "";
 	ws::Vec3f target = {0,0,0};
@@ -89,10 +89,7 @@ class Behavior : public Actor
 	std::function<void()> process;
 	
 	float killRange = 0;                  // > 0 makes this creature deadly (triggers the death scene)
-    std::function<void()> killGraphics;   // sprite frame for each hop during the death scene
-    bool  inDeathScene = false;           // refreshed every tick; custom movement must skip when true
-    float hopTimer = 0;
-	
+    
 	private:
 	
 	bool seededRandom = false;

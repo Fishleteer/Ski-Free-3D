@@ -55,6 +55,25 @@ namespace POP
 			actors.push_back(std::move(c));
 		}
 	}
+	template<class T>
+	inline void spawnGroup(World& w,int number,int spacing)
+	{
+		int bx = std::rand()%w.map.width;
+		int bz = std::rand()%w.map.depth;
+		for(int a=0;a < number;a++)
+		{
+			
+			int dx = std::rand()%(spacing * number);
+			int dz = std::rand()%(spacing * number);
+			
+			int x = bx + ((dx+1) / 2);
+			int z = bz + ((dz+1) / 2);
+			
+			auto c = std::make_unique<T>();
+			c->init({x,w.map.getHillHeight(x,z),z},w.assets,w.r3d);
+			actors.push_back(std::move(c));
+		}		
+	}
 	
 	inline bool buildWorld(std::string path,World &w)
 	{
@@ -82,7 +101,8 @@ namespace POP
 		std::string token;
 		std::string token2;
 		int number = 0;
-		
+		std::streampos oldPos;
+				
 		while(file >> token)
 		{
 			if(token == "TIME")
@@ -104,9 +124,42 @@ namespace POP
 			{
 				file >> token;
 				file >> token2;
+				
+				std::string density;
+				int d = 0;
+				std::string token3 = "";
+				oldPos = file.tellg();
+				bool group = false;
+				if(file >> token3 && token3 == "GROUP")
+				{
+					file >> density;
+					d = safeStoi(density);
+					group = true;
+				}
+				else
+					file.seekg(oldPos);
+				
 				int n = safeStoi(token2);
 				if(token == "MELLO")
-					spawn<Mello>(w,n);
+				{
+					if(!group)
+						spawn<Mello>(w,n);
+					else 
+					{
+						int extra = n;
+						int amount = 0;
+						while(extra > 0)
+						{
+							if(extra > 10)
+								amount = 5 + (std::rand()%5);
+							else
+								amount = extra;
+							
+							spawnGroup<Mello>(w,amount,d);
+							extra -= amount;
+						}
+					}
+				}
 				//if(token == "CANDYCANE")
 				//	spawn<Cane>(w,n);
 				if(token == "MINTKILLER")
@@ -117,6 +170,8 @@ namespace POP
 		file.close();
 		
 		PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
+		PlayAudio("ASSETS//winter.mp3",CH_ATMOSPHERE,true,true);
+		
 		return true;
 	}
 }

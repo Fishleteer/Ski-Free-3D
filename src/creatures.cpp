@@ -342,7 +342,8 @@ bool Mello::dying()
 {
 	if(Behavior::dying())
 	{
-		PlayVoice("ASSETS//melloDie.wav",this);
+		PlayVoice3D("ASSETS//melloDie.wav", 
+		pos.x, pos.y, pos.z, this);
 		currentShift = assetsPtr->mello.dying;
 		alive = false;		
 	}
@@ -436,7 +437,8 @@ bool MintKiller::dying()
 	{
 		render->spritePtr->setTextureRect({60*2,0,60,60});
 		alive = false;
-		//play "ASSETS//ouchDie.wav"		
+		PlayVoice3D("ASSETS//ouchDie.wav", 
+		pos.x, pos.y, pos.z, this);	
 	}
 	return true;
 }
@@ -475,6 +477,14 @@ void MintKiller::updateCustomMovement()
 				
 				std::uniform_real_distribution<float> randDelay(0.3f, 1.5f);
 				roarDelay = randDelay(gen);
+				
+				soundToCreatures([](Actor *a)
+				{
+					if(a->isNice)
+						a->fleeing();
+					else
+						a->chasing();
+				},pos,1000);
 			}
 			render->spritePtr->setTextureRect({60,0,60,60});
 		

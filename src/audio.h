@@ -10,7 +10,9 @@ enum AudioChannel : int
     CH_MUSIC    = 0,
     CH_CREATURE = 1,  // mello scared/die voices: new one overwrites old
     CH_ROAR     = 2,  // mint roars
-    CH_FIRST_SFX = 3  // 3..15 is the auto pool
+	CH_ATMOSPHERE = 3,
+	
+    CH_FIRST_SFX = 5  // 5..15 is the auto pool
 };
 
 bool AudioInit();
