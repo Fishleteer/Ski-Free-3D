@@ -138,15 +138,18 @@ void Musket::onShoot(Renderer &renderer)
             hit->y + (camera.y - hit->y)*0.02f,
             hit->z + (camera.z - hit->z)*0.02f);
 	createSmoke(renderer,p);
-
 	
 	for(auto& c : actors)
 	{
 		if(c->render == hit && c->alive)
-		{
+		{				
 			c->shoot = true;
 			c->life -= damage;
 			break;
 		}
 	}	
+
+
+	//soundToCreatures([](Actor* a)
+	//{a->heardTarget = true;},{camera.x,camera.y,camera.z},camera.visible);	
 }

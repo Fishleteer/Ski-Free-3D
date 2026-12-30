@@ -126,6 +126,9 @@ int main()
 			
 				for(auto& c : actors)
 				{
+					
+					c->updateReply();
+					
 					float dx = c->pos.x - r3d.camera.x;
 					float dz = c->pos.z - r3d.camera.z;
 					float dist = std::sqrt(dx*dx + dz*dz);

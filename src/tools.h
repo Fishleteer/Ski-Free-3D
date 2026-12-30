@@ -1,4 +1,6 @@
+#pragma once
 #include "weapon.h"
+#include <string>
 
 class Tools
 {
@@ -9,5 +11,5 @@ class Tools
 	void update(Renderer &r3d);
 	void draw(ws::Window &window);
 	
-	void callCreature();
+	void callCreature(const std::string &sound, const ws::Vec3f &from);
 };

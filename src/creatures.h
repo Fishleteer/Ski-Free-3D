@@ -31,12 +31,21 @@ class Actor
 	float hitRadius = 0;
 	float hitHeight = 0;
 	
-	float life = 100;
+	float life = 99;
 	bool alive = true;
+	
+	bool heardTarget = false; 
 	
 	virtual ~Actor() = default;
 	virtual void update(Map &map,Renderer &r3d, Assets& assets) {}
+	
+	std::string callSound;
+	float replyTimer = -1.f;
+	void updateReply();
 };
+
+extern void soundToCreatures(std::function<void(Actor &a)> action,const ws::Vec3f &from, float radius);
+extern void callToCreatures(const std::string &sound,const ws::Vec3f &from, float radius = 400.f);
 
 extern std::vector<std::unique_ptr<Actor>> actors;
 

@@ -45,7 +45,7 @@ class Musket : public Gun
 {
 public:
     explicit Musket();
-	float damage = 100/3;
+	float damage = 100/5;
 protected:
 	void onShoot(Renderer &renderer) override;
 };

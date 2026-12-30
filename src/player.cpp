@@ -38,6 +38,10 @@ void Player::getInput(Camera &camera)
 			tools.gun->showGun();
 		wasHiding = false;
 	}
+	
+	if(Input::Key(ws::Key::C,true))
+		tools.callCreature("ASSETS//roar1.wav",{camera.x, camera.y, camera.z});
+	
 }
 
 void Player::look(Camera &camera, ws::Window &window)

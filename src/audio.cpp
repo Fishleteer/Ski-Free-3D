@@ -38,12 +38,7 @@ static std::string g_chPath[kChannels];
 bool AudioInit()
 {
     g_audioReady = (ma_engine_init(nullptr, &g_engine) == MA_SUCCESS);
-    if(g_audioReady)
-	{
-		ma_engine_listener_set_world_up(&g_engine, 0, 0, -1, 0);
-		return true;
-	}
-	return false;
+    return (g_audioReady);
 }
 
 struct Voice { ma_sound snd; const void* owner = nullptr; };
@@ -152,8 +147,8 @@ const std::string& GetChannelPath(int channel)
 void AudioSetListener(float x, float y, float z, float fx, float fy, float fz)
 {
     if(!g_audioReady) return;
-    ma_engine_listener_set_position(&g_engine, 0, x, y, z);
-    ma_engine_listener_set_direction(&g_engine, 0, fx, fy, fz);   // where the camera faces
+    ma_engine_listener_set_position(&g_engine, 0, -x, y, z);
+    ma_engine_listener_set_direction(&g_engine, 0, -fx, fy, fz);   // where the camera faces
     ma_engine_listener_set_world_up(&g_engine, 0, 0, 1, 0);
 }
 
@@ -173,12 +168,12 @@ void PlayVoice3D(const std::string& path, float x, float y, float z,
     ma_sound_set_attenuation_model(&v.snd, ma_attenuation_model_linear);
     ma_sound_set_min_distance(&v.snd, minDist);   // full volume inside this
     ma_sound_set_max_distance(&v.snd, maxDist);   // silent beyond this
-    ma_sound_set_position(&v.snd, x, y, z);       // set before start to avoid a pop
+    ma_sound_set_position(&v.snd, -x, y, z);       // set before start to avoid a pop
     ma_sound_start(&v.snd);
 }
 
 void SetVoicePosition(const void* owner, float x, float y, float z)
 {
     for(auto& v : g_voices)
-        if(v.owner == owner) ma_sound_set_position(&v.snd, x, y, z);
+        if(v.owner == owner) ma_sound_set_position(&v.snd, -x, y, z);
 }

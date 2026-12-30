@@ -27,5 +27,5 @@ void AudioUpdate();
 
 void AudioSetListener(float x, float y, float z, float fx, float fy, float fz);
 void PlayVoice3D(const std::string& path, float x, float y, float z,
-                 const void* owner = nullptr, float minDist = 100.f, float maxDist = 900.f);
+                 const void* owner = nullptr, float minDist = 400.f, float maxDist = 10000.f);
 void SetVoicePosition(const void* owner, float x, float y, float z);

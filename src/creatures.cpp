@@ -10,6 +10,50 @@ Actor::Actor()
 {}
 std::vector<std::unique_ptr<Actor>> actors;
 
+void soundToCreatures(std::function<void(Actor* a)> action,const ws::Vec3f &from, float radius)
+{
+	for(auto &a : actors)
+	{
+		if(!a || !a->alive) continue;
+		if(!action) continue;
+		
+		float dx = a->pos.x - from.x;
+		float dz = a->pos.z - from.z;
+		if(dx*dx + dz*dz > radius*radius) continue;
+		
+		action(a.get());
+	}
+}
+
+void callToCreatures(const std::string &sound,const ws::Vec3f &from, float radius)
+{
+	soundToCreatures([&sound](Actor* a)
+	{		
+		if(a->callSound != sound || a->replyTimer >= 0) return;
+		// stagger replies so they don't all play on the same frame
+		a->replyTimer = 1.5f + (std::rand()%100) * 0.01f;
+	},from,radius);
+}
+
+void Actor::updateReply()
+{
+	if(replyTimer < 0) 
+		return;
+	if(!alive) 
+	{ 
+		replyTimer = -1; 
+		return; 
+	}
+
+	replyTimer -= 1.f/60.f;
+	if(replyTimer <= 0)
+	{
+		replyTimer = -1;
+		PlayVoice3D(callSound, pos.x, pos.y, pos.z, this);
+		std::cout << "Responding\n"; 
+	}
+}
+
 void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 {
 	if(!seededRandom)
@@ -31,6 +75,7 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 		//in sight if nothing is in the way
 		nearTarget = !Ray::castRay(r3d,eye,dist,target,ref.render);
 	}	
+	
 	
 	if(isNice)
 	{
@@ -251,6 +296,8 @@ void Gage::overlay(ws::Window &window,float x,float y,float scale)
 
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {	
+	callSound = "ASSETS//melloScared0.wav";
+
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
@@ -318,6 +365,8 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 
 void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {
+	callSound = "ASSETS//roar1.wav";
+	
 	pos = position;
 	
 	render = renderer.createRender("sprite",position.x,position.y,position.z);
@@ -377,6 +426,8 @@ void MintKiller::updateCustomMovement()
 	if(!render || !render->spritePtr)
 		return;
 	
+	runSpeed = 2.8;
+	
 	SetVoicePosition(this, pos.x, pos.y, pos.z);
 	
 	jumpTimer -= 1.f/60.f;
@@ -435,7 +486,6 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 {
 	if(!render || !render->spritePtr) return;
 	
-	
 	target = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	
 	bool airborne = !wasOnGround;
@@ -485,5 +535,6 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 	updateCustomMovement();
 	
 	gage.setValue(life);
+	
 }
 

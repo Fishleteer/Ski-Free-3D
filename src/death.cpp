@@ -14,7 +14,7 @@ void DeathSequence::show()
     for(int a=0;a<16;a++)
 		StopChannel(a);
 
-    PlayAudio("ASSETS//died.wav", kChannels + 1);
+    PlayAudio("ASSETS//died.wav",FindFreeChannel());
     
 
     static ws::Texture tex;
