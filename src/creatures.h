@@ -40,6 +40,12 @@ class Actor
 	std::string callSound;
 	float replyTimer = -1.f;
 	void updateReply();
+	
+	virtual bool chasing()   { return false; }
+	virtual bool fleeing()   { return false; }
+	virtual bool wandering() { return false; }
+	virtual bool dying()     { return false; }
+	
 };
 
 extern void soundToCreatures(std::function<void(Actor &a)> action,const ws::Vec3f &from, float radius);
@@ -64,10 +70,11 @@ class Behavior : public Actor
 	float maxJumpDelay = 0;	
 	
 	void updateBehavior(Map &map,Renderer &r3d);
-	void startFlee(ws::Vec3f &pos);
-	void startChase(ws::Vec3f &pos);
-	void startWander();
-	void startDying();
+	bool wandering() override;
+	bool chasing() override;
+	bool fleeing() override;
+	bool dying() override;
+	//bool eating() override;
 	
 
 	float gravity = 0.5;
@@ -78,7 +85,6 @@ class Behavior : public Actor
 	float runSpeed = 2;
 	std::mt19937 gen;
 	
-	std::function<void()> chaseGraphics,fleeGraphics,eatGraphics,wanderGraphics,dyingGraphics;
 	
 	std::function<void()> process;
 	
@@ -119,14 +125,21 @@ class Mello : public Behavior
 {
 	public:
 	
+	Assets* assetsPtr = nullptr;
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
 	void update(Map &map,Renderer &r3d, Assets& assets) override;
+	
+	bool wandering() override;
+	bool fleeing() override;
+	bool dying() override;
+	
 	
 };
 
 class MintKiller : public Behavior
 {
 	public:
+	Assets* assetsPtr = nullptr;
 	Gage gage;
 	bool wasOnGround = true;
 	float jumpTimer = 0;
@@ -135,4 +148,9 @@ class MintKiller : public Behavior
 	
 	void init(ws::Vec3f position,Assets &assets,Renderer &renderer);
 	void update(Map &map,Renderer &r3d, Assets& assets) override;
+	
+	bool wandering() override;
+	bool chasing() override;
+	bool dying() override;
+	
 };

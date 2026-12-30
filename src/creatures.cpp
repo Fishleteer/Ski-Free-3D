@@ -86,7 +86,7 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startFlee(pos);
+				fleeing();
 		}
 		//eat
 		if(state == "eat")
@@ -103,7 +103,7 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startChase(pos);
+				chasing();
 		}
 	}
 
@@ -125,13 +125,13 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d)
 
 	if(process) process();
 	if(state == "wander")
-		startWander();
+		wandering();
 }
 
-void Behavior::startWander()
+bool Behavior::wandering()
 {
 	state = "wander";
-	if(lastState == state) return;
+	if(lastState == state) return false;
 	
 	float timer = (std::rand()%10) + 1;
 	process = [&,timer]() mutable
@@ -153,15 +153,14 @@ void Behavior::startWander()
 			velocity.z = wanderVec.y * walkSpeed;
 		}
 	};
-	
-	if(wanderGraphics) wanderGraphics();
-	lastState = state;			
+	lastState = state;
+	return true;
 }
 
-void Behavior::startFlee(ws::Vec3f &pos)
+bool Behavior::fleeing()
 {
 	state = "flee";
-	if(lastState == state) return;
+	if(lastState == state) return false;
 	float timer = 4;
 	process = [&,timer]() mutable
 	{
@@ -199,26 +198,25 @@ void Behavior::startFlee(ws::Vec3f &pos)
 		}
 		else timer = 4;
 	};
-	
-	if(fleeGraphics) fleeGraphics();	
 	lastState = state;
+	return true;
 }
 
-void Behavior::startDying()
+bool Behavior::dying()
 {
 	state = "dying";
-	if(lastState == state) return;
+	if(lastState == state) return false;
 	
 	process = [](){};
 	
-	if(dyingGraphics) dyingGraphics();	
 	lastState = state;	
+	return true;
 }
 
-void Behavior::startChase(ws::Vec3f &pos)
+bool Behavior::chasing()
 {
 	state = "chase";	
-	if(lastState == state) return;
+	if(lastState == state) return false;
 	float timer = 4;
 	process = [&,timer]() mutable
 	{
@@ -254,8 +252,8 @@ void Behavior::startChase(ws::Vec3f &pos)
 		else timer = 4;
 	};
 	
-	if(chaseGraphics) chaseGraphics();
 	lastState = state;
+	return true;
 }
 
 
@@ -296,6 +294,8 @@ void Gage::overlay(ws::Window &window,float x,float y,float scale)
 
 void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {	
+	assetsPtr = &assets;
+
 	callSound = "ASSETS//melloScared0.wav";
 
 	pos = position;
@@ -315,27 +315,38 @@ void Mello::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	state = "wander";
 	targetRange = 200;
 	
-	//this doesn't handle movement. It handles graphics for behaviors.
-	wanderGraphics = [this,s = assets.mello.walking](){
-		currentShift = s;
-	};
-	fleeGraphics = [this,s = assets.mello.running](){
-		
+	isNice = true;
+	wandering();
+
+}
+
+bool Mello::wandering()
+{
+	if(Behavior::wandering())
+		currentShift = assetsPtr->mello.walking;
+	return true;
+}
+bool Mello::fleeing()
+{
+	if(Behavior::fleeing())
+	{
 		static bool soundID = false;
 		soundID = !soundID;
 		PlayVoice3D("ASSETS//melloScared" + std::to_string(static_cast<int>(soundID)) + ".wav", 
 		pos.x, pos.y, pos.z, this);
-		currentShift = s;
-	};
-	dyingGraphics = [this,s = assets.mello.dying](){
+		currentShift = assetsPtr->mello.running;		
+	}
+	return true;
+}
+bool Mello::dying()
+{
+	if(Behavior::dying())
+	{
 		PlayVoice("ASSETS//melloDie.wav",this);
-		currentShift = s;
-		alive = false;
-	};
-	
-	isNice = true;
-	startWander();
-
+		currentShift = assetsPtr->mello.dying;
+		alive = false;		
+	}
+	return true;
 }
 
 void Mello::update(Map &map,Renderer &r3d,Assets &assets)
@@ -356,7 +367,7 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 	
 	if(shoot)
 	{		
-		startDying();
+		dying();
 		shoot = false;
 	}
 }
@@ -364,6 +375,8 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 
 void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 {
+	assetsPtr = &assets;
+	
 	callSound = "ASSETS//roar1.wav";
 	
 	pos = position;
@@ -383,28 +396,10 @@ void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 	state = "wander";
 	targetRange = renderer.camera.visible;
 	
-	wanderGraphics = [this](){
-		this->render->spritePtr->setTextureRect({0,0,60,60});
-	};
-	chaseGraphics = [](){
-		
-		if (!IsChannelBusy(CH_MUSIC) || GetChannelPath(CH_MUSIC) != "ASSETS//song1-fast.ogg")
-			PlayAudio("ASSETS//song1-fast.ogg", CH_MUSIC, false, true);
-	};
-	dyingGraphics = [this](){
-		this->render->spritePtr->setTextureRect({60*2,0,60,60});
-		alive = false;
-		
-		//channel = wav.getFreeChannel();
-		//wav.open("ASSETS//ouchDie.wav",channel,false);
-		//wav.play();
-		
-	};
-	
 	walkSpeed = runSpeed;
 	
 	isNice = false;
-	startWander();
+	wandering();
 	
 	gage.setEmptyRect({0,0,55,7});
 	gage.setFullRect({0,7,55,7});
@@ -419,6 +414,33 @@ void MintKiller::init(ws::Vec3f position,Assets &assets,Renderer &renderer)
 		if(alive) gage.overlay(window, x, y - r.spritePtr->getVisualHeight() - 10, scale);
 	};
 }
+
+bool MintKiller::wandering()
+{
+	if(Behavior::wandering())
+		render->spritePtr->setTextureRect({0,0,60,60});
+	return true;
+}
+bool MintKiller::chasing()
+{
+	if(Behavior::chasing())
+	{
+		if (!IsChannelBusy(CH_MUSIC) || GetChannelPath(CH_MUSIC) != "ASSETS//song1-fast.ogg")
+			PlayAudio("ASSETS//song1-fast.ogg", CH_MUSIC, false, true);		
+	}
+	return true;
+}
+bool MintKiller::dying()
+{
+	if(Behavior::dying())
+	{
+		render->spritePtr->setTextureRect({60*2,0,60,60});
+		alive = false;
+		//play "ASSETS//ouchDie.wav"		
+	}
+	return true;
+}
+
 
 void MintKiller::updateCustomMovement()
 {
@@ -507,7 +529,7 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 	if(shoot)
 	{	
 		if(life <= 0)
-			startDying();
+			dying();
 		shoot = false;
 	}
 
