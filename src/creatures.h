@@ -34,8 +34,6 @@ class Actor
 	float life = 99;
 	bool alive = true;
 	
-	bool heardTarget = false; 
-	
 	virtual ~Actor() = default;
 	virtual void update(Map &map,Renderer &r3d, Assets& assets) {}
 	
@@ -49,14 +47,7 @@ extern void callToCreatures(const std::string &sound,const ws::Vec3f &from, floa
 
 extern std::vector<std::unique_ptr<Actor>> actors;
 
-struct ActorDataRef
-{
-	ws::Vec3f *pos;
-	ws::Vec2f size;
-	Render *render;
-};
-
-class Behavior
+class Behavior : public Actor
 {
 	public:
 	bool isNice = true;
@@ -72,7 +63,7 @@ class Behavior
 	float jumpDelay = 0;
 	float maxJumpDelay = 0;	
 	
-	void updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref);
+	void updateBehavior(Map &map,Renderer &r3d);
 	void startFlee(ws::Vec3f &pos);
 	void startChase(ws::Vec3f &pos);
 	void startWander();
@@ -124,7 +115,7 @@ class Gage : public ws::Sprite
 };
 
 
-class Mello : public Behavior, public Actor
+class Mello : public Behavior
 {
 	public:
 	
@@ -133,7 +124,7 @@ class Mello : public Behavior, public Actor
 	
 };
 
-class MintKiller : public Behavior, public Actor
+class MintKiller : public Behavior
 {
 	public:
 	Gage gage;

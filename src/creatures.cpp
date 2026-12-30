@@ -54,7 +54,7 @@ void Actor::updateReply()
 	}
 }
 
-void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
+void Behavior::updateBehavior(Map &map,Renderer &r3d)
 {
 	if(!seededRandom)
 	{
@@ -64,16 +64,16 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 		seededRandom = true;
 	}
 	
-	float dx = target.x - ref.pos->x;
-	float dz = target.z - ref.pos->z;
+	float dx = target.x - pos.x;
+	float dz = target.z - pos.z;
 	float dist = std::sqrt(dx*dx + dz*dz);
 
 	nearTarget = false;
 	if(dist < targetRange)
 	{
-		ws::Vec3f eye(ref.pos->x, ref.pos->y - ref.size.y * 0.5f, ref.pos->z);
+		ws::Vec3f eye(pos.x, pos.y - render->spritePtr->getSize().y * 0.5f, pos.z);
 		//in sight if nothing is in the way
-		nearTarget = !Ray::castRay(r3d,eye,dist,target,ref.render);
+		nearTarget = !Ray::castRay(r3d,eye,dist,target,render);
 	}	
 	
 	
@@ -86,7 +86,7 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startFlee(*ref.pos);
+				startFlee(pos);
 		}
 		//eat
 		if(state == "eat")
@@ -103,7 +103,7 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 		if(state == "wander")
 		{
 			if(nearTarget)
-				startChase(*ref.pos);
+				startChase(pos);
 		}
 	}
 
@@ -111,15 +111,15 @@ void Behavior::updateBehavior(Map &map,Renderer &r3d,ActorDataRef ref)
 	velocity.z *= 0.9f;
 	velocity.y += gravity;
 
-	ref.pos->x += velocity.x;
-	ref.pos->y += velocity.y;
-	ref.pos->z += velocity.z;
+	pos.x += velocity.x;
+	pos.y += velocity.y;
+	pos.z += velocity.z;
 
-	map.stayOnMap(*ref.pos);
-	float ground = map.getHillHeight(ref.pos->x, ref.pos->z);
-	if(ref.pos->y >= ground)
+	map.stayOnMap(pos);
+	float ground = map.getHillHeight(pos.x, pos.z);
+	if(pos.y >= ground)
 	{
-		ref.pos->y = ground;
+		pos.y = ground;
 		velocity.y = 0;
 	}
 
@@ -346,8 +346,7 @@ void Mello::update(Map &map,Renderer &r3d,Assets &assets)
 	
 	target = {r3d.camera.x,r3d.camera.y,r3d.camera.z};
 	
-	ActorDataRef ref = {&pos,render->spritePtr->getSize(),render};
-	updateBehavior(map,r3d,ref);
+	updateBehavior(map,r3d);
 
 	render->x = pos.x;
 	render->y = pos.y;
@@ -491,8 +490,7 @@ void MintKiller::update(Map &map,Renderer &r3d,Assets &assets)
 	bool airborne = !wasOnGround;
 	float vx = velocity.x, vz = velocity.z;
 
-	ActorDataRef ref = {&pos,render->spritePtr->getSize(),render};
-	updateBehavior(map,r3d,ref);
+	updateBehavior(map,r3d);
 
 	if(airborne && state == "chase")
 	{
