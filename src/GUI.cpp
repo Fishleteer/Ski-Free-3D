@@ -1,11 +1,15 @@
 #include "winsimple.hpp"
 #include "GUI.h"
 #include "assets.h"
+#include "audio.h"
 
 GameState gameState;
 
 void MainMenu::init(Assets &assets)
 {
+	PlayAudio("ASSETS//menu.mp3",CH_MUSIC,true,true);
+	PlayAudio("ASSETS//nature.mp3",CH_ATMOSPHERE,true,true);
+			
 	sprite[0].setTexture(assets.mainMenuBack);
 	sprite[1].setTexture(assets.mainMenuButtons);
 	text.setFont(assets.candyFont);
@@ -41,8 +45,14 @@ void MainMenu::draw(ws::Window &window)
 		text.setOrigin(text.getBounds().width/2,text.getBounds().height/2);
 		text.setPosition(210,205 + (70 * a));
 		
+		static int lastContained = -1;
 		if(text.contains(MPosition))
 		{
+			if(lastContained != a)
+			{
+				PlayVoice("ASSETS//buttonThump.wav");
+				lastContained = a;
+			}
 			text.setCharacterSize(35);
 			text.setOrigin(text.getBounds().width/2,text.getBounds().height/2);
 		
@@ -55,6 +65,11 @@ void MainMenu::draw(ws::Window &window)
 				
 			}
 		
+		}
+		else
+		{
+			if(lastContained == a)
+				lastContained = -1;
 		}
 		window.draw(text);
 	}

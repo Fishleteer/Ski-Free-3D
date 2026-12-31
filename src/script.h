@@ -7,7 +7,7 @@ namespace POP
 	{
 		Assets& assets;
 		Map& map;
-		Renderer& r3d;	
+		Renderer& r3d;
 		std::string path = "";
 	};
 	
@@ -79,7 +79,7 @@ namespace POP
 	inline bool buildWorld(std::string path,World &w)
 	{
 		w.map.makeTerrain("ASSETS//heightmap.png",w.r3d);
-		w.r3d.camera = Camera(w.map.width/2,0,w.map.depth/2);
+		w.r3d.camera = Camera(std::rand()%w.map.width,0,std::rand()%w.map.depth);
 		w.r3d.camera.visible = 900;
 		w.r3d.camera.perspective = 600;		
 		

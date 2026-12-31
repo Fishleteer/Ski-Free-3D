@@ -104,21 +104,28 @@ int main()
 	
 	while(window.isOpen())
 	{		
+		auto initGameplay = [&](){
+			PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
+			PlayAudio("ASSETS//winter.mp3",CH_ATMOSPHERE,true,true);
+			
+			makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
+			skySpr.setTexture(skyTex);
+			
+			deathSequence.frozen = false;
+			
+			ShowCursor(FALSE);
+		};
+
 		if(gameState == GameState::STARTBUILDWORLD)
 		{
-			//check if already built
-			if(world.path == worldPath)
-				gameState = GameState::GAMEPLAY;
-			else
+			//always rebuild so that game is not the same.
+			unsigned seed = std::rand();
+			loading = std::async(std::launch::async, [&world, worldPath, seed]
 			{
-				unsigned seed = std::rand();
-				loading = std::async(std::launch::async, [&world, worldPath, seed]
-				{
-					std::srand(seed); // rand() is seeded per thread on Windows
-					return POP::buildWorld(worldPath, world);
-				});
-				gameState = GameState::BUILDWORLD;
-			}
+				std::srand(seed); // rand() is seeded per thread on Windows
+				return POP::buildWorld(worldPath, world);
+			});
+			gameState = GameState::BUILDWORLD;
 		}
 
 		if(gameState == GameState::BUILDWORLD)
@@ -128,13 +135,7 @@ int main()
 				if(loading.get())
 				{
 					world.path = worldPath;
-					PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
-					PlayAudio("ASSETS//winter.mp3",CH_ATMOSPHERE,true,true);
-					
-					makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
-					skySpr.setTexture(skyTex);
-					
-					ShowCursor(FALSE);
+					initGameplay();
 
 					gameState = GameState::GAMEPLAY;
 				}
