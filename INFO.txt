@@ -7,11 +7,13 @@ Marshmello - Safe non-hunted
 Striped hard candy - Safe non-hunted 
 Striped Peppermint balls - dangerous - duplicates itself as it chases you - bounces around a lot
 Candy Cane - safe grazing creature - tilts its head downwards to scrape the snow with its hook when looking for food. Uses its hands to pick up what it found.
+Maybe - snout curve can be used like an elephants trunk like a vaccum.
 Hot chocolate monster - dangerous carnivore
 Gingerbread Man - dangerous carnivore
 Snowman - Extremely dangerous carnivore
 Chocolate bar - Dangerous carnivore (splits into separate smaller creatures when you shoot it.)
-
+Tootsie rolls
+Licorice Stick - walks flexible on one leg.
 
 
 

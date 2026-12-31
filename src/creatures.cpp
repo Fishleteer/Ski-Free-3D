@@ -5,6 +5,7 @@
 #include <random>
 #include "death.h"
 #include "audio.h"
+#include "GUI.h"
 
 Actor::Actor()
 {}
@@ -37,6 +38,7 @@ void callToCreatures(const std::string &sound,const ws::Vec3f &from, float radiu
 
 void Actor::updateReply()
 {
+	if(gameState != GameState::GAMEPLAY) return;
 	if(replyTimer < 0) 
 		return;
 	if(!alive) 

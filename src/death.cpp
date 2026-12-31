@@ -34,7 +34,7 @@ void DeathSequence::show()
 }
 
 void DeathSequence::draw(ws::Window &window)
-{
+{	
     if(!frozen) return;
     sprite.drawBlend(window.backBuffer);
     window.draw(text);

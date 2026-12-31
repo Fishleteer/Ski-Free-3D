@@ -39,6 +39,12 @@ class Assets
 	ws::Texture mintKiller;
 	ws::Texture gage;
 	
+	ws::Texture mainMenuBack;
+	ws::Texture mainMenuButtons;
+	
+	
+	ws::Font candyFont;
+	
 	void init();
 };
 

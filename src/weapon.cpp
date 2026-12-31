@@ -47,7 +47,7 @@ void Gun::getInput()
 			hiding = false;
 		}
     }
-    if(Input::Mouse(ws::Mouse::Left,true))
+    if(Input::Mouse(ws::Mouse::Left,true) && !hiding)
 		shoot = true;
 }
 

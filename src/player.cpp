@@ -6,6 +6,7 @@
 #include "assets.h"
 #include "input.h"
 #include "audio.h"
+#include "GUI.h"
 
 void Player::init(Assets &assets)
 {
@@ -14,7 +15,7 @@ void Player::init(Assets &assets)
 
 void Player::getInput(Camera &camera)
 {
-	
+	if(gameState != GameState::GAMEPLAY) return;
 	dir = {0.f, 0.f};
 
 	if(Input::Key(ws::Key::W)) { dir.x += camera.sinYaw; dir.y += camera.cosYaw; }
@@ -46,6 +47,7 @@ void Player::getInput(Camera &camera)
 
 void Player::look(Camera &camera, ws::Window &window)
 {
+	if(gameState != GameState::GAMEPLAY) return;
     static bool captured = false;
 
     if(!window.hasFocus())   // release the mouse on alt-tab
@@ -81,6 +83,8 @@ void Player::look(Camera &camera, ws::Window &window)
 
 void Player::update(Renderer &r3d,ws::Window &window,Map &map)	
 {	
+	if(gameState != GameState::GAMEPLAY) return;
+	
 	r3d.camera.getTrigs();
 	float floor = map.getHillHeight(r3d.camera.x,r3d.camera.z) - 80;
 	
@@ -121,5 +125,6 @@ void Player::update(Renderer &r3d,ws::Window &window,Map &map)
 
 void Player::draw(ws::Window &window)
 {
+	if(gameState != GameState::GAMEPLAY) return;
 	tools.draw(window);
 }

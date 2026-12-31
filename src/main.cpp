@@ -6,6 +6,7 @@
 #include "engine/engine.h"
 #include <winsimple-animation.hpp>
 
+#include "GUI.h"
 #include "map.h"
 #include "player.h"
 #include "assets.h"
@@ -22,6 +23,9 @@
 //seed the randomness
 #include <cstdlib>
 #include <ctime>
+#include <future>
+#include <chrono>
+
 
 int main()
 {
@@ -46,22 +50,16 @@ int main()
 
 
 	POP::World world{assets,map,r3d};
-	std::cout << "Building World...";
-	POP::buildWorld("ASSETS/worlds/world1.script",world);
-
-
 
 	ws::Texture skyTex;
 	ws::Sprite skySpr;
 
 
-	makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
-	skySpr.setTexture(skyTex);
-
 	Player player;
 	player.init(assets);
 
 
+	//Evacuation text
 	ws::Text text;
 	ws::Font font;
 	font.loadFromSystem("Georgia");
@@ -70,6 +68,9 @@ int main()
 	text.setBorderWidth(3);
 	text.setBorderColor(ws::Hue::white);
 	text.setCharacterSize(25);
+	
+	bool startQuit = false;
+	float evacTimer = 0;
 
 	//
 
@@ -90,16 +91,67 @@ int main()
 	int frames = 0;
 	bool displayFPS = false;
 	//
-
+	
+	std::unique_ptr<GUI> gui;
+	setGUI<MainMenu>(gui,assets);
+	
 	ws::Timer timer;
 	float tpf = 1.f/60.f;
 	float time = 0;
+	
+	const std::string worldPath = "ASSETS/worlds/world1.script";
+	std::future<bool> loading;
+	
 	while(window.isOpen())
-	{
+	{		
+		if(gameState == GameState::STARTBUILDWORLD)
+		{
+			//check if already built
+			if(world.path == worldPath)
+				gameState = GameState::GAMEPLAY;
+			else
+			{
+				unsigned seed = std::rand();
+				loading = std::async(std::launch::async, [&world, worldPath, seed]
+				{
+					std::srand(seed); // rand() is seeded per thread on Windows
+					return POP::buildWorld(worldPath, world);
+				});
+				gameState = GameState::BUILDWORLD;
+			}
+		}
+
+		if(gameState == GameState::BUILDWORLD)
+		{
+			if(loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+			{
+				if(loading.get())
+				{
+					world.path = worldPath;
+					PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
+					PlayAudio("ASSETS//winter.mp3",CH_ATMOSPHERE,true,true);
+					
+					makeSky(skyTex,RES_WIDTH,RES_HEIGHT);
+					skySpr.setTexture(skyTex);
+					
+					ShowCursor(FALSE);
+
+					gameState = GameState::GAMEPLAY;
+				}
+				else
+					gameState = GameState::MAINMENU;
+			}
+			else
+			{
+				text.setString("Teleporting to Candyland");
+				text.setOrigin(text.getBounds().width/2,text.getBounds().height/2);
+				text.setPosition(RES_WIDTH/2,RES_HEIGHT/2);
+			}
+			
+		}
+
 		input.update(window);
-
-		map.update(r3d);
-
+		
 		float dt = timer.restart();
 		time += dt;
 
@@ -111,19 +163,45 @@ int main()
 			fpsTime = 0;
 			frames = 0;
 		}
-		if(Input::Key(ws::Key::F1,true))
-			displayFPS = !displayFPS;
+		
+		if(gameState != GameState::BUILDWORLD)
+			map.update(r3d);
 
 		if(time > 0.25f) time = 0.25f; // don't spiral after a long stall
 		while(time > tpf)
 		{
 			time -= tpf;
+
+			if(Input::Key(ws::Key::F1,true))
+				displayFPS = !displayFPS;
+			
+			if(gui && gameState != GameState::GAMEPLAY) gui->update();
+			
+			if(gameState != GameState::GAMEPLAY)
+			{
+				Input::endTick();
+				continue;
+			}
+			
+			if(Input::Key(ws::Key::Escape,true))
+			{
+				if(deathSequence.isFrozen())
+				{
+					setGUI<MainMenu>(gui,assets);
+					gameState = GameState::MAINMENU;
+				}
+				else
+				{
+					startQuit = !startQuit;
+					evacTimer = startQuit ? 9.f : 0.f;
+				}
+			}					
 			
 			if(!deathSequence.isFrozen())
 			{
 				player.getInput(r3d.camera);
 				player.update(r3d,window,map);
-			
+				
 				for(auto& c : actors)
 				{
 					
@@ -142,48 +220,48 @@ int main()
 		
 		AudioUpdate(); 
 		
-		if(!deathSequence.isFrozen())
+		if(gameState == GameState::GAMEPLAY && !deathSequence.isFrozen())
 			player.look(r3d.camera,window);
 
-		static bool startQuit = false;
-		if(ws::Global::getButton(ws::Key::Escape))
+		if(startQuit)
 		{
-			startQuit = true;
-			int dead = 0;
-			int maximum = 0;
-			for(auto& a : actors)
-			{
-				if(!dynamic_cast<Mello*>(a.get()))
-					continue;
-				maximum++;
-				if(!a->alive)
-					dead++;
-			}
-			if(dead > 0)
-				text.setString("How could you be so cruel! \nYou just decreased the stupid mello population by " + std::to_string(dead) + " out of " + std::to_string(maximum) + "!");
-			else
-				text.setString("Thanks for playing! \nTry shooting some mellos next time though okay! ;)");
+			
+			evacTimer -= dt;
+			text.setString("Evacuating to safehouse..." + std::to_string(static_cast<int>(evacTimer)));
+			text.setOrigin(text.getBounds().width/2, text.getBounds().height/2);
+			text.setPosition(RES_WIDTH/2, RES_HEIGHT/2);			
 
-			text.setString(text.getString() + "\nClick Left to Quit...");
-			text.setOrigin(text.getBounds().width/2,text.getBounds().height/2);
-			text.setPosition(window.getView().getSize().x / 2,window.getView().getSize().y / 2);
+			if(evacTimer <= 0)
+			{
+				startQuit = false;
+				gameState = GameState::MAINMENU;
+				setGUI<MainMenu>(gui,assets);
+			}
 		}
 
 		window.clear();
 		window.draw(skySpr);
-		r3d.draw(window);
-		player.draw(window);
-		if(startQuit)
+		
+		if(gameState == GameState::GAMEPLAY)
 		{
-			window.draw(text);
-
-			if(ws::Global::getButton(ws::Mouse::Left))
-				window.close();
+			r3d.draw(window);
+			player.draw(window);
+			if(startQuit)
+				window.draw(text);
+			deathSequence.draw(window);
 		}
-		deathSequence.draw(window);
-
+		else
+		{
+			if(gui)
+				gui->draw(window);
+			if(gameState == GameState::BUILDWORLD)
+				window.draw(text);
+		}
 		if(displayFPS) window.draw(fpsText);
 		window.display();
+		
+		if(gameState == GameState::QUIT)
+			window.close();
 	}
 	AudioShutdown();
 	return 0;

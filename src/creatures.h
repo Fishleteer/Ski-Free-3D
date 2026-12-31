@@ -5,7 +5,7 @@
 #include "assets.h"
 #include <vector>
 #include <random>
-
+#include "GUI.h"
 
 class Actor
 {

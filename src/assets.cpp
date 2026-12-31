@@ -37,4 +37,9 @@ void Assets::init()
 	explo.loadFromFile("ASSETS//explo.png");
 	mintKiller.loadFromFile("ASSETS//MintKiller.png");
 	gage.loadFromFile("ASSETS//gage.png");
+	
+	mainMenuBack.loadFromFile("ASSETS//menuback.png");
+	mainMenuButtons.loadFromFile("ASSETS//menu.png");
+	
+	candyFont.loadFromFile("ASSETS//candycane.ttf");
 };

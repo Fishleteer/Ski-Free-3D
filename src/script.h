@@ -8,6 +8,7 @@ namespace POP
 		Assets& assets;
 		Map& map;
 		Renderer& r3d;	
+		std::string path = "";
 	};
 	
 	inline void makeLollypops(World &w,int n)
@@ -168,9 +169,6 @@ namespace POP
 			
 		}
 		file.close();
-		
-		PlayAudio("ASSETS//song1.ogg",CH_MUSIC,true,true);
-		PlayAudio("ASSETS//winter.mp3",CH_ATMOSPHERE,true,true);
 		
 		return true;
 	}

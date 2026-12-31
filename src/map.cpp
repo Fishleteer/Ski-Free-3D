@@ -1,6 +1,7 @@
 #include "engine/engine.h"
 #include "map.h"
 #include <algorithm>
+#include "GUI.h"
 
 bool Map::loadHeights(const std::string &path)
 {
@@ -121,6 +122,7 @@ ws::Vec3f Map::getTerrainNormal(float x, float z)
 
 void Map::update(Renderer &renderer)
 {
+	if(gameState != GameState::GAMEPLAY) return;
 	makeLighting(renderer);
 }
 
